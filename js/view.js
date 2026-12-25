@@ -578,7 +578,7 @@
         q.wirbel = Math.max(0, q.wirbel - dt * 2.6); q.dreh -= dt * (9 + 12 * q.wirbel);
         if (q.wirbel > 0.02) { const a = Math.min(1, q.wirbel * 1.6), b = t.branch === 'b', lk = lookVon(t), f = lk ? lk.f : b ? NOVAB : NOVAA; bild.setz('wirbel', X, 0.14, Z, 2.1 * r, 2.1 * r, q.dreh, f[0], f[1], f[2], 0.62 * a, 1, 1); if (lk && lk.n > 1) bild.setz('stoss', X, 0.1, Z, 2.1 * r * (1 - q.wirbel), 2.1 * r * (1 - q.wirbel), 0, lk.f[0], lk.f[1], lk.f[2], a, 1, 1); bild.setz('wirbel', X, 0.3, Z, 1.5 * r, 1.5 * r, q.dreh * 1.3 + 1, 1, 0.9, 0.6, 0.4 * a, 1, 1); }
       } else if (t.kind === 'brenner') flamme(t, q, m.root, dt);
-      else if (t.kind === 'hangar') { const p = 0.6 + 0.4 * Math.sin(uhr * 3 + q.phase); bild.setz('welle', X, m.kopf.position.y * q.gr + 0.06, Z, 0.72, 0.72, 0, DROHNE[0], DROHNE[1], DROHNE[2], 0.55 * p, 1, 1); }
+      else if (t.kind === 'hangar' || t.stats.werk === 'flotte') { const p = 0.6 + 0.4 * Math.sin(uhr * 3 + q.phase); bild.setz('welle', X, m.kopf.position.y * q.gr + 0.06, Z, 0.72, 0.72, 0, DROHNE[0], DROHNE[1], DROHNE[2], 0.55 * p, 1, 1); }
       else if (t.kind === 'gravi') { const A = muendungVon(m.root), k = clamp(1 - t.cd * t.stats.rate, 0, 1), g = 0.34 + 0.3 * k, f = GRAVI; bild.setz('schein', A.x, A.y, A.z, g * 2.4, g * 2.4, 0, f[0], f[1], f[2], 0.35 + 0.4 * k, 1, 0); bild.setz('wirbel', A.x, A.y, A.z, g * 1.9, g * 1.9, uhr * 5 + q.phase, f[0], f[1], f[2], 0.5 + 0.4 * k, 1, 1); }
       else if (t.kind === 'relais') { const u = (zeit * 0.5 + q.phase) % 1; bild.setz('welle', X, 0.03, Z, 2 * r * u, 2 * r * u, 0, 0.5, 1, 0.75, (1 - u) * 0.4, 1, 1); }
       else if (t.kind === 'laser' && t.beams && t.beams.length) laserStrahl(t, m.root, dt);
@@ -764,7 +764,7 @@
     function kopien(geo_, n) { const m = new T.InstancedMesh(geo_, Modelle.materials.land, n); m.frustumCulled = false; m.layers.enable(1); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.count = 0; m.visible = false; spiel.add(m); return m; }
     function geraetBauen() { if (!schwarmNetz) { schwarmNetz = kopien(Modelle.drohne(), 96); minenNetz = kopien(Modelle.mine(), 160); } }
     function geraet(dt) {
-      if (!schwarmNetz) { if (!game.minen.length && !game.towers.some(t => t.kind === 'hangar')) return; geraetBauen(); } const zu = finale && finale.t >= finale.b; let n = 0;
+      if (!schwarmNetz) { if (!game.minen.length && !game.towers.some(t => t.schwarm.length)) return; geraetBauen(); } const zu = finale && finale.t >= finale.b; let n = 0;
       if (!zu) for (const t of game.towers) { if (t.kind !== 'hangar' || zug && zug.quelle === t) continue; const b = t.branch === 'b', f = b ? [1, 0.8, 0.4] : DROHNE, g = b ? 1.15 : t.branch === 'a' ? 0.8 : 0.95;
         for (let i = 0; i < t.schwarm.length && n < 96; i++) { const q = t.schwarm[i]; q.vh = lerp(q.vh == null ? 0.5 : q.vh, 0.92 + 0.12 * (i % 3), 1 - Math.exp(-dt * 4)); q.va = q.va == null ? q.a : q.va + Math.atan2(Math.sin(q.a - q.va), Math.cos(q.a - q.va)) * (1 - Math.exp(-dt * 9)); const X = wx(q.x), Z = wz(q.y), Y = q.vh + 0.05 * Math.sin(uhr * 4 + i * 2);
           tmpM.compose(tmpV.set(X, Y, Z), tmpQ.setFromEuler(kippe.set(0.12 * Math.sin(uhr * 3 + i), -q.va - Math.PI / 2, 0)), tmpS.set(g, g, g)).toArray(schwarmNetz.instanceMatrix.array, n++ * 16); bild.setz('schein', X, Y, Z, 0.42, 0.42, 0, f[0], f[1], f[2], 0.6, 1, 0); bild.setz('schatten', X, 0.014, Z, 0.36, 0.36, 0, 0, 0, 0.02, 0.32, 0, 1); strahlen.setz(X - Math.cos(q.va) * 0.34, Y, Z - Math.sin(q.va) * 0.34, X, Y, Z, 0.01, 0.06, f[0], f[1], f[2], 0.9, 8, 1); } }
@@ -900,6 +900,7 @@
       },
       sell(e) { const X = wx(e.tower.x), Z = wz(e.tower.y); for (let i = 0; i < 12; i++) brocken(X, 0.3, Z, 0.2, FA, zuf(0.5, 1), zuf(0.5, 1.8), zuf(1, 3)); ringWelle(X, 0.04, Z, 0.7, 0.1, 0.35, FA, 0.9); },
       drohne(e) { if (bordSchuss.length > 40) return; const q = e.tower, s = q.schwarm.find(o => o.x === e.x && o.y === e.y), x = wx(e.x), z = wz(e.y), y = s && s.vh || 0.95, X = wx(e.tx), Z = wz(e.ty); bordSchuss.push({ x0: x, y0: y, z0: z, x: X, y: e.th, z: Z, t: 0, d: e.schwer ? 0.16 : 0.1, schwer: e.schwer }); if (++treffer < 16) { blitzen(x, y, z, 0.07, 0.36, e.schwer ? '#FFD48A' : DROHNE, 1); funken(X, e.th, Z, 2, 2.4, e.schwer ? '#FFC46B' : DROHNE, 0.08); } },
+      sonne(e) { const q = tuerme.get(e.tower.id); if (!q || !q.m) return; q.m.root.userData.kick = 1; const x = wx(e.x), z = wz(e.y); for (let i = 0; i < 3; i++) ringWelle(x, 0.08 + 0.12 * i, z, 0.4, e.r * (1 - 0.16 * i), 0.5 + 0.08 * i, ['#FFC23C', '#FF6A1F', '#FFF1C0'][i], 0.95 - 0.2 * i, i ? 'stoss' : 'welle'); blitzen(x, 1.3, z, 0.3, 3, '#FFD27A', 1); druck(x, 0.4, z, 0.4, 0.04, 0.45); if (voll()) for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, X = x + Math.cos(a) * e.r * 0.72, Z = z + Math.sin(a) * e.r * 0.72; funken(X, 0.2, Z, 2, 2.4, i % 2 ? '#FF7A1F' : '#FFD66B', 0.11); } wackeln(0.12); },
       sog(e) { const x = wx(e.x), z = wz(e.y); ringWelle(x, 0.06, z, e.r * 1.3, 0.2, 0.4, '#C27BFF', 1); blitzen(x, 0.4, z, 0.2, 1.8, '#E6C8FF', 1); druck(x, 0.3, z, 0.2, 0.014, 0.3); },
       fire(e) {
         const q = tuerme.get(e.tower.id); if (!q || !q.m) return; const R = q.m.root; R.userData.kick = 1; if (e.kind === 'flamme') return;
@@ -1038,6 +1039,8 @@
     const saeulen = [];
     function saeulenSchritt(dt) { for (let i = saeulen.length - 1; i >= 0; i--) { const q = saeulen[i]; q.t += dt; const u = q.t / 0.75; if (u > 1) { saeulen.splice(i, 1); continue; } const b = q.r * 0.75 * (1 - u) * (u < 0.12 ? u / 0.12 : 1), p = schiff && schiff.punkt('bug'), x0 = p ? p.x : q.x, y0 = p ? p.y : 12, z0 = p ? p.z : q.z; strahlen.setz(x0, y0, z0, q.x, 0, q.z, b * 0.45, b, FA[0], FA[1], FA[2], 1.6, 3, 1.8); strahlen.setz(x0, y0, z0, q.x, 0, q.z, b * 0.12, b * 0.3, 1, 1, 1, 1.5, 6, 1.5); for (let k = 0; k < 4; k++) { const w = (u * 1.6 + k / 4) % 1, g = b * 3.4; bild.setz('reif', lerp(x0, q.x, w), lerp(y0, 0, w), lerp(z0, q.z, w), g, g, 0, FA[0], FA[1], FA[2], (1 - u) * 0.8, 1, 0); } bild.setz('schein', q.x, 0.3, q.z, b * 7, b * 7, 0, FA[0], FA[1], FA[2], 1 - u, 1, 0); } }
     let geist = null, zug = null, wahl = null, wahlNeu = 0, wahlT = 0, ziel = null, hilfen = false, hilfeA = 0;
+    // Lacke und Schmuck haben sich geändert: Vorschaumodelle neu bauen
+    v.optikSetzen = o => { if (TD.TOWER_ORDER.every(k => (v.optik[k] || 0) === (o[k] || 0))) return; v.optik = Object.assign({}, o); for (const k in geister) { spiel.remove(geister[k].root); delete geister[k]; } };
     const geister = {}, ZUGF = { bauen: '#5FFFA8', versetzen: '#7FE9FF' };
     function geistModell(kind, lvl, branch) {
       const k = kind + (lvl || 1) + (branch || ''); if (geister[k]) return geister[k]; const m = Modelle.tower(kind, lvl || 1, branch || null, v.optik[kind] || 0); m.root.visible = false; spiel.add(m.root); m.mat.transparent = true; return geister[k] = m;

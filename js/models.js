@@ -514,6 +514,9 @@
     miner: { h: '#4C5568', l: '#FFC93A', d: '#22262F', g: '#FF5A3C' }, gravi: { h: '#2C2F6B', l: '#D9B4FF', d: '#14153A', g: '#C27BFF' }
   };
   M.farben = PAL;
+  // Lack: andere Grundfarben, der Akzent bleibt die Erkennungsfarbe des Turms (TD.LACKE in hangar.js)
+  const AKZENT = { anker: 'd', laser: 'l', hangar: 'l', miner: 'l', gravi: 'l' };
+  function lackiert(kind, i, baue) { const L = i && TD.LACKE && TD.LACKE[i], alt = PAL[kind]; if (!L || !alt) return baue(); const { h, l, d, g } = L; PAL[kind] = { h, l: l || alt[AKZENT[kind] || 'h'], d, g: g || alt.g }; try { return baue(); } finally { PAL[kind] = alt; } }
   const STAHL = '#97A5B9', EISEN = '#525E76', DUNKEL = '#2A3145', WEISS = '#EEF3F9', KUPFER = '#D88646', GOLD = '#FFC23D', GUMMI = '#23262F';
   const ME = { metal: 0.85, gloss: 0.75, edge: 0.6 }, LACK = { gloss: 0.6, edge: 0.75 }, MATT = { gloss: 0.12, edge: 0.45 };
   const lauf = (r, l, extra) => lathe([[r * 1.2, 0], [r * 1.2, l * 0.24, 'w'], [r, l * 0.3], [r, l * 0.78, 'w'], [r * 1.32, l * 0.82, 'w'], [r * 1.32, l * 0.97, 'w'], [r * 1.18, l], [r * 0.72, l], [r * 0.66, l * 0.86], [0, l * 0.86]], extra || 14);
@@ -838,13 +841,13 @@
   };
 
   const turmVorrat = new Map(), OHNE = {};
-  // lvl 1…4 (ab 3 mit Weg a oder b), opt = dauerhafte Ausbaustufe 0…4 (Turmstufe 5/10/15/20)
+  // lvl 1…4 (ab 3 mit Weg a oder b), opt = Schmuck nach Rang 0…4 plus 10 × Lack
   M.tower = function (kind, lvl, branch, opt, team) {
     M.init(); const riese = M.TITAN && M.TITAN[kind]; if (riese) { lvl = 1; branch = null; opt = 0; }
     lvl = clamp(lvl || 1, 1, 4); if (branch) lvl = max(3, lvl); else lvl = min(2, lvl); opt = opt || 0;
     const id = kind + lvl + (branch || '') + opt, l = turmVorrat.get(id);
     let m = l && l.pop();
-    if (!m) m = turmBauen(definition('turm:' + id, B => { if (riese) { const d = riese(B); return Object.assign(d, { kopfY: d.y }); } const d = BAU[kind](B, lvl, branch); FEIN[kind](B, lvl, branch); schmuck(B, opt, d.R, d.y); return Object.assign(d, { kopfY: d.y }); }), id);
+    if (!m) m = turmBauen(lackiert(kind, Math.floor(opt / 10), () => definition('turm:' + id, B => { if (riese) { const d = riese(B); return Object.assign(d, { kopfY: d.y }); } const d = BAU[kind](B, lvl, branch); FEIN[kind](B, lvl, branch); schmuck(B, opt % 10, d.R, d.y); return Object.assign(d, { kopfY: d.y }); })), id);
     m.reset(); m.setTeam(team || 'a');
     return m;
   };

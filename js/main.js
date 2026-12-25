@@ -17,13 +17,13 @@
     },
     // ziel = { level, stufe } oder { sektor }
     starten(ziel) {
-      if (startet || (ziel.level ? !M.stufeOffen(S.p, ziel.level, ziel.stufe) : !M.endlosOffen(S.p, ziel.sektor))) return;
+      if (startet || !M.modusOffen(S.p, ziel)) return;
       S.kampf = M.kampf(S.p, ziel, (Math.random() * 0xffffffff) >>> 0); S.touch(); app.fortsetzen();
     },
     fortsetzen() {
       const k = S.kampf; if (!k || startet) return; startet = true; app.bericht = null;
       const q = k.level && TD.LEVEL[k.level - 1];
-      ui.vorhang(q ? q.name : TD.SECTORS[k.sektor].name, q ? 'Level ' + k.level + ' · ' + TD.STUFEN[k.stufe].name : 'Endlos', () => {
+      ui.vorhang(q ? q.name : TD.SECTORS[k.sektor].name, q ? 'Level ' + k.level + ' · ' + TD.STUFEN[k.stufe].name : k.jagd ? 'Bossjagd' : 'Endlos', () => {
         startet = false; const da = S.kampf; if (!da) { verlassen(); zeigeMenue(); return wechseln('heim'); } // währenddessen kam ein anderer Stand
         let g = null; try { g = TD.createGame(M.kampfOpts(da)); if (!Array.isArray(g.towers) || g.wave > g.waveCount || g.state === 'gewonnen' || g.state === 'verloren') g = null; } catch (e) { console.warn('Kampfstand unbrauchbar', e); }
         if (!g) { da.save = null; g = TD.createGame(M.kampfOpts(da)); }
@@ -31,9 +31,9 @@
       });
     },
     // Nochmal dasselbe
-    nochmal() { const k = app.bericht ? app.bericht.kampf : S.kampf, g = app.game; if (!k || startet) return; if (g && !app.bericht) { if (g.endlos && g.wave > 1) werten(); else M.titanenMerken(S.p, g); S.kampf = null; schluss = -1; } app.starten(k.level ? { level: k.level, stufe: k.stufe } : { sektor: k.sektor }); },
+    nochmal() { const k = app.bericht ? app.bericht.kampf : S.kampf, g = app.game; if (!k || startet) return; if (g && !app.bericht) { if ((g.endlos || k.jagd) && M.geschafft(g) > 0) { werten(); const B = app.bericht.beute; if (B.length) setTimeout(() => ui.toast('Beute: ' + B.map(q => q.n + '× ' + TD.MODULE[q.id].name.replace(/\u00AD/g, '')).join(', '), 'gold', 3500), 1600); } else M.titanenMerken(S.p, g); S.kampf = null; schluss = -1; } app.starten(k.level ? { level: k.level, stufe: k.stufe } : { sektor: k.sektor, jagd: k.jagd }); },
     // Kampf ohne Wertung verlassen; im Endlos zählt der Rekord
-    aufgeben() { if (!app.game) return; ui.dialogWeg(); if (app.game.endlos && app.game.wave > 1) return beende(); M.titanenMerken(S.p, app.game); S.kampf = null; S.touch(); schluss = -1; ui.vorhang('', '', () => { verlassen(); zeigeMenue(); wechseln('heim'); }); },
+    aufgeben() { if (!app.game) return; ui.dialogWeg(); if ((app.game.endlos || S.kampf.jagd) && M.geschafft(app.game) > 0) return beende(); M.titanenMerken(S.p, app.game); S.kampf = null; S.touch(); schluss = -1; ui.vorhang('', '', () => { verlassen(); zeigeMenue(); wechseln('heim'); }); },
     ueberspringen() { if (app.game && app.game.state === 'gewonnen' && schluss > 0) beende(); },
     welle() { const g = app.game; if (!g || !g.canStartWave()) return false; g.startWave(); sichernGleich = true; return true; },
     pauseMenu() { if (app.screen !== 'kampf' || app.paused || schluss != null || !app.game) return; pausieren(true); ui.pause(); },
@@ -43,13 +43,13 @@
   };
 
   function anwenden() { const s = S.data.settings, k = document.documentElement.classList; k.toggle('ruhig', s.effekte === 'ruhig'); k.toggle('links', s.links); if (view.effekte !== s.effekte) view.effekte = s.effekte; if (anwenden.q !== s.quality) view.setQuality(anwenden.q = s.quality); }
-  function wechseln(screen, daten) { app.screen = screen; ui.show(screen, daten); }
+  function wechseln(screen, daten) { view.optikSetzen(M.optiken(S.p)); app.screen = screen; ui.show(screen, daten); }
   function verlassen() { if (app.game) { ui.kampfEndet(); view.attach(null); app.game = null; } schluss = null; pausieren(false); }
   function zeigeMenue() { szene = 'menu'; view.attach(null); view.showMenu(ui ? ui.sektor() : 'aurora'); }
   function pausieren(an) { if (app.paused === an) return; app.paused = an; acc = 0; if (an) ui.loslassen(); }
   function beginne(g, k) {
     if (app.game) verlassen(); pausieren(false); app.game = g; app.bericht = null; anlauf = g.state === 'welle' ? 1.6 : 0; // nach dem Fortsetzen erst umsehen
-    acc = 0; schluss = null; seitSichern = 0; szene = 'kampf'; ui.farben(k.sektor); view.loadMap(g.map, k.sektor); view.attach(g); wechseln('kampf'); view.vorbereiten(g);
+    acc = 0; schluss = null; seitSichern = 0; szene = 'kampf'; view.optikSetzen(M.optiken(S.p)); ui.farben(k.sektor); view.loadMap(g.map, k.sektor); view.attach(g); wechseln('kampf'); view.vorbereiten(g);
   }
 
   /* ---------- Spielstand und Ende ---------- */

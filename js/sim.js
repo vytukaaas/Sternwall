@@ -86,6 +86,7 @@
     if (kind === 'hangar') { s.drohnen += n('multi'); s.multi = 1; }
     if (kind === 'miner') { s.vorrat += 3 * n('multi'); s.multi = 1; }
     if (kind === 'gravi') { s.sog *= 1 + n('splash'); if (s.knall) s.knall *= d; s.multi = 1; }
+    if (T.titan && s.knall) s.knall *= d;
     if (kind === 'relais') { s.haste += n('haste'); s.dmgBuff = (s.dmgBuff || 0) + n('dmgBuff'); }
     s.bountyAura = (s.bountyAura || 0) + n('bountyAura');
     s.crit = (s.crit || 0) + n('crit');
@@ -96,7 +97,7 @@
     s.shred = (s.shred || 0) + n('shred');
     s.burn = (s.burn || 0) + n('burn'); s.frost = Math.min(0.6, n('frost')); s.execute = n('execute'); s.boom = n('boom');
     s.pierce = n('pierce'); s.double = n('double'); s.vsBoss = n('boss'); s.vsAir = n('air'); s.vsCold = n('kalt');
-    if (s.double && (kind === 'nova' || kind === 'laser')) { if (s.dmg) s.dmg *= 1 + s.double; if (kind === 'laser') { s.dps *= 1 + s.double; s.dpsMax = s.dps * s.ramp; } s.double = 0; } // Dauerfeuer: Doppelschuss als Mehrschaden
+    if (s.double && (kind === 'nova' || kind === 'laser' || kind === 'hangar')) { if (s.dmg) s.dmg *= 1 + s.double; if (kind === 'laser') { s.dps *= 1 + s.double; s.dpsMax = s.dps * s.ramp; } s.double = 0; } // Dauerfeuer: Doppelschuss als Mehrschaden
     if (s.dmg && s.rate) s.dps = s.dmg * s.rate * (1 + Math.min(1, s.crit) * (s.critMul - 1)) * (kind === 'tesla' || kind === 'nova' ? 1 : s.multi) * (s.drohnen || s.dauer || 1);
     return s;
   };
@@ -619,10 +620,10 @@
       magnets.length = 0;
       for (const t of towers) { t.haste = 0; t.dmgBuff = t.kette > 1 ? g.kettenBonus(t.kette) : boon.einzel || 0; t.hB = 0; t.dB = 0; if (t.kind === 'anker' || t.stats.werk === 'komet') magnets.push(t); }
       for (const m of towers) {
-        if (m.kind !== 'relais' || m.stun > 0) continue;
+        if ((m.kind !== 'relais' && m.stats.werk !== 'flotte') || m.stun > 0) continue;
         const R = m.stats.range, q = 1 + m.dmgBuff * 0.5, h = m.stats.haste * q, b = (m.stats.dmgBuff || 0) * q;
         for (const t of towers) {
-          if (t.kind === 'relais' || TD.dist2(t.x, t.y, m.x, m.y) > R * R + 1e-6) continue;
+          if (t === m || t.kind === 'relais' || TD.dist2(t.x, t.y, m.x, m.y) > R * R + 1e-6) continue;
           if (h > t.hB) t.hB = h;
           if (b > t.dB) t.dB = b;
         }
@@ -786,7 +787,7 @@
         gesprungen = true; // je Einschlag nur eine Kette
         if (e.dead) continue;
         if (st.stunBase && s.kind === 'plasma' && e.shield <= 0) stunEnemy(e, st.stunBase);
-        if (st.burnBase && e.shield <= 0) { e.burn = Math.max(e.burn, st.burnBase * 3); e.burnBy = t; }
+        if (st.burnBase && e.shield <= 0) { e.burn = Math.max(e.burn, st.burnBase * 3 + st.dmg * (st.burn || 0)); e.burnBy = t; }
       }
     }
     const OHNE = { air: false, type: 'explosiv' }; // Geschosse, deren Turm verkauft wurde
@@ -898,7 +899,7 @@
         t.stun = Math.max(0, t.stun - DT);
         if (t.beams.length) dropBeams(t);
         t.target = null;
-        if (t.stun === 0 && t.kind === 'relais') auras();
+        if (t.stun === 0 && (t.kind === 'relais' || t.stats.werk === 'flotte')) auras();
         return;
       }
       const kind = t.kind;
@@ -906,12 +907,12 @@
       const st = t.stats, speed = Math.max(0.2, 1 + t.haste) * (t.schub > 0 || g.not > 0 ? 2 : 1) * (g.himmel && g.himmel.id === 'sonne' && st.type === 'energie' ? TD.HIMMEL.sonne.tempo : 1);
       if (kind === 'laser') return laserStep(t, st, speed);
       if (kind === 'brenner') return brennerStep(t, st, speed);
-      if (kind === 'hangar') return hangarStep(t, st, speed);
+      if (kind === 'hangar' || st.werk === 'flotte') return hangarStep(t, st, speed);
       if (kind === 'miner') return minerStep(t, st, speed);
       if (t.cd > 0) t.cd -= DT * speed;
       if (!enemies.length) { t.target = null; return; }
       if (kind === 'nova') return novaStep(t, st);
-      if (st.werk === 'lanze' || st.werk === 'krone') return titanStep(t, st);
+      if (st.werk === 'lanze' || st.werk === 'krone' || st.werk === 'sonne') return titanStep(t, st);
 
       // Puls, Mörser, Torpedo, Tesla: Ziel halten, Kopf mitdrehen, bei Ladung neu wählen und feuern
       t.tSeek -= DT;
@@ -931,6 +932,7 @@
     function feuern(t, e, st, m) {
       const kind = t.kind;
       if (st.werk === 'komet') { firePlasma(t, e, 0); fireEvent(t, 'komet'); }
+      else if (st.werk === 'schlund') { fireLoch(t, e); fireEvent(t, 'loch'); }
       else if (st.werk === 'salve') { const n = seek(t, st.range, 8, false); for (let i = 0; i < st.multi; i++) fireRocket(t, picks[i % n] || e, i * 0.628); fireEvent(t, 'salve'); }
       else if (kind === 'puls') {
         const n = st.multi > 1 ? seek(t, st.range, Math.min(8, st.multi), true) : 0;
@@ -1016,6 +1018,11 @@
         const Z = picks.slice(0, n); t.aim += 0.35;
         for (let i = 0; i < st.multi; i++) { const e = Z[i % n]; if (e.dead) continue; emit({ t: 'arc', pts: [t.x, t.y, h + 0.3, e.x, e.y, e.h + e.r], kind: t.kind }); treffer(t, e, dmg, 'energie', 1, true, 'blitz'); }
         if (t.tFire <= 0) { t.tFire = 0.4; fireEvent(t, 'krone'); }
+        return;
+      }
+      if (st.werk === 'sonne') { // ein Ring über alles im Umkreis, danach brennt es weiter
+        emit({ t: 'sonne', tower: t, x: t.x, y: t.y, r: st.range });
+        for (let i = 0, m = enemies.length; i < m; i++) { const e = enemies[i], q = st.range + e.r * 0.5; if (e.dead || (e.ghost && !e.seen) || TD.dist2(t.x, t.y, e.x, e.y) > q * q) continue; treffer(t, e, dmg, 'explosiv', 0.6, false, 'sonne'); if (!e.dead) { e.burn = Math.max(e.burn, dmg * 0.22); e.burnBy = t; } }
         return;
       }
       const z = picks[0], a = t.aim = Math.atan2(z.y - t.y, z.x - t.x), ux = Math.cos(a), uy = Math.sin(a), m = enemies.length;
@@ -1172,7 +1179,7 @@
           let quiet = false;
           for (const t of towers) if (TD.dist2(t.x, t.y, e.x, e.y) <= D.stunR * D.stunR) {
             t.stun = D.stunFor;
-            if (t.kind === 'relais') quiet = true;
+            if (t.kind === 'relais' || t.stats.werk === 'flotte') quiet = true;
             emit({ t: 'stunned', tower: t });
           }
           if (quiet) auras();
@@ -1181,7 +1188,7 @@
           let best = null, bd = D.jamR * D.jamR;
           for (const t of towers) { const q = TD.dist2(t.x, t.y, e.x, e.y); if (t.stun <= 0 && q < bd) { bd = q; best = t; } }
           e.tJam = best ? D.jamEvery : 0.5;
-          if (best) { best.stun = D.jamFor; if (best.kind === 'relais') auras(); emit({ t: 'jam', enemy: e, tower: best }); }
+          if (best) { best.stun = D.jamFor; if (best.kind === 'relais' || best.stats.werk === 'flotte') auras(); emit({ t: 'jam', enemy: e, tower: best }); }
         }
         if (D.summon && e.d > 1 && (e.tSummon -= DT) <= 0) {
           e.tSummon = D.summonEvery * (e.rage ? 0.75 : 1);
@@ -1315,7 +1322,7 @@
     }
     function himmelAus() { const id = g.himmel.id; g.himmel = null; emit({ t: 'himmel', id, an: false }); if (id === 'finsternis') neuRechnen(); }
     function lahm(x, y, r, s) { // Türme im Umkreis fallen aus
-      let quiet = false; for (const t of towers) if (TD.dist2(t.x, t.y, x, y) <= r * r) { t.stun = Math.max(t.stun, s); if (t.kind === 'relais') quiet = true; emit({ t: 'stunned', tower: t }); }
+      let quiet = false; for (const t of towers) if (TD.dist2(t.x, t.y, x, y) <= r * r) { t.stun = Math.max(t.stun, s); if (t.kind === 'relais' || t.stats.werk === 'flotte') quiet = true; emit({ t: 'stunned', tower: t }); }
       if (quiet) auras();
     }
     function himmelStep() {

@@ -62,9 +62,9 @@
     relais: {
       name: 'Feldrelais', short: 'Stärkt Nachbarn', air: false, type: 'hilfe', gut: [],
       desc: 'Türme in der Nähe feuern schneller. Das stärkste Relais zählt.',
-      lv: [{ cost: 75, range: 1.5, haste: 0.16 }, { cost: 100, range: 1.6, haste: 0.24 }],
-      a: { name: 'Übertaktung', desc: 'Nachbarn feuern viel schneller und härter.', lv: [{ cost: 195, range: 1.75, haste: 0.34, dmgBuff: 0.07 }, { cost: 270, range: 1.9, haste: 0.43, dmgBuff: 0.15 }] },
-      b: { name: 'Sammelfeld', desc: 'Besiegte in der Nähe bringen mehr Energie.', lv: [{ cost: 195, range: 2.0, haste: 0.27, bountyAura: 0.3 }, { cost: 270, range: 2.3, haste: 0.31, bountyAura: 0.6 }] }
+      lv: [{ cost: 75, range: 1.92, haste: 0.16 }, { cost: 100, range: 1.94, haste: 0.24 }] /* knapp unter 2 Feldern: schon wenig Reichweite mehr bringt vier Felder */,
+      a: { name: 'Übertaktung', desc: 'Nachbarn feuern viel schneller und härter.', lv: [{ cost: 195, range: 1.96, haste: 0.34, dmgBuff: 0.07 }, { cost: 270, range: 1.98, haste: 0.43, dmgBuff: 0.15 }] },
+      b: { name: 'Sammelfeld', desc: 'Besiegte in der Nähe bringen mehr Energie.', lv: [{ cost: 195, range: 2.15, haste: 0.27, bountyAura: 0.3 }, { cost: 270, range: 2.7, haste: 0.31, bountyAura: 0.6 }] }
     },
     // kegel = halber Öffnungswinkel, burn = Anteil des Schadens, der nachbrennt
     brenner: {
@@ -102,7 +102,7 @@
   // Kurze Namen für die Karten im Kampf
   for (const [k, n] of Object.entries({ puls: 'Puls', moerser: 'Mörser', anker: 'Kryo', nova: 'Nova', laser: 'Laser', rakete: 'Torpedo', tesla: 'Tesla', relais: 'Relais', brenner: 'Brenner', hangar: 'Drohnen', miner: 'Minen', gravi: 'Gravi' })) TD.TOWERS[k].mini = n;
   TD.MAX_LVL = 4;
-  TD.STAND = 7; // Fassung des Zwischenstands im Kampf; erhöhen, wenn alte Stände nicht mehr passen
+  TD.STAND = 8; // Fassung des Zwischenstands im Kampf; erhöhen, wenn alte Stände nicht mehr passen
 
   /* ---------- Verbindungen ----------
      Zwei verschiedene Türme in Reichweite (RULES.band) spannen ein Seil, höchstens zwei je Turm. So entstehen Ketten: Jeder Turm darin wird mit jedem
@@ -127,7 +127,8 @@
   TD.comboVon = (k, l) => TD.COMBO_ORDER.find(id => { const c = TD.COMBOS[id]; return (c.a === k && c.b === l) || (c.a === l && c.b === k); }) || null;
 
   /* ---------- Titanen: zwei passende Türme auf Höchststufe werden eins ----------
-     Verhalten in sim.js über st.werk: 'komet' (Mörser mit Kältefeld), 'krone' (Blitze auf viele), 'lanze' (Strahl quer durchs Feld), 'salve' (Raketenregen). */
+     Jeder Turm steckt in mindestens einem. Verhalten in sim.js über st.werk: 'komet' (Mörser mit Kältefeld), 'krone' (Blitze auf viele), 'lanze' (Strahl quer durchs Feld),
+     'salve' (Raketenregen), 'sonne' (Feuerringe), 'schlund' (großes Schwarzes Loch), 'flotte' (Drohnenschwarm, der auch Nachbarn antreibt). */
   TD.TITANEN = {
     gletscher: { a: 'anker', b: 'moerser', titan: true, name: 'Gletscher', short: 'Eiskometen', air: true, type: 'explosiv', gut: ['schwarm', 'schnell'], farbe: '#9BE4FF',
       desc: 'Wirft Eiskometen. Alles im Umkreis friert ein, sein Kältefeld bremst dauernd.',
@@ -140,7 +141,16 @@
       lv: [{ cost: 0, werk: 'lanze', dmg: 620, rate: 0.5, range: 99, breit: 0.55, strongest: true }] },
     weltenbrand: { a: 'moerser', b: 'rakete', titan: true, name: 'Weltenbrand', short: 'Raketenregen', air: true, type: 'explosiv', gut: ['schwarm', 'panzer', 'boss'], farbe: '#FF8A3C',
       desc: 'Zehn Raketen auf einmal. Wo sie einschlagen, brennt der Boden.',
-      lv: [{ cost: 0, werk: 'salve', dmg: 135, rate: 0.36, range: 5.5, splash: 0.95, multi: 10 }] }
+      lv: [{ cost: 0, werk: 'salve', dmg: 135, rate: 0.36, range: 5.5, splash: 0.95, multi: 10 }] },
+    supernova: { a: 'nova', b: 'brenner', titan: true, name: 'Supernova', short: 'Feuerringe', air: true, type: 'explosiv', gut: ['schwarm', 'heiler'], farbe: '#FFC23C',
+      desc: 'Stößt gewaltige Feuerringe aus. Alles im Umkreis steht danach in Flammen.',
+      lv: [{ cost: 0, werk: 'sonne', dmg: 270, rate: 0.62, range: 3.3 }] },
+    weltenschlund: { a: 'gravi', b: 'miner', titan: true, name: 'Weltenschlund', short: 'Riesiges Schwarzes Loch', air: true, type: 'energie', gut: ['schnell', 'tarn', 'schwarm'], farbe: '#C27BFF',
+      desc: 'Reißt ein riesiges Schwarzes Loch auf. Am Ende stürzt es zusammen und explodiert.',
+      lv: [{ cost: 0, werk: 'schlund', dmg: 120, rate: 0.2, range: 4.6, sog: 1.9, dauer: 2.8, knall: 800 }] },
+    mutterschiff: { a: 'hangar', b: 'relais', titan: true, name: 'Mutterschiff', short: 'Acht Kampfdrohnen', air: true, type: 'kinetik', gut: ['flieger', 'heiler', 'stoerer'], farbe: '#6BFFB0',
+      desc: 'Acht schwere Drohnen jagen übers Feld. Alle Türme im Umkreis schießen schneller und härter.',
+      lv: [{ cost: 0, werk: 'flotte', dmg: 84, rate: 1.1, range: 4.2, drohnen: 8, splash: 0.45, haste: 0.3, dmgBuff: 0.18 }] }
   };
   TD.TITAN_ORDER = Object.keys(TD.TITANEN);
   TD.titanVon = (k, l) => TD.TITAN_ORDER.find(id => { const c = TD.TITANEN[id]; return (c.a === k && c.b === l) || (c.a === l && c.b === k); }) || null;
@@ -295,122 +305,6 @@
     kristall: { name: 'Energiekristall', kurz: '+25\u00A0% Wirkung', desc: 'Der Turm darauf wirkt 25\u00A0% stärker.', farbe: '#5CF0FF', stark: 1.25 },
     quelle: { name: 'Gravitationsquelle', kurz: '+22\u00A0% Reichweite', desc: 'Der Turm darauf reicht 22\u00A0% weiter.', farbe: '#C79BFF', reich: 1.22 },
     ader: { name: 'Erzader', kurz: '+60\u00A0% Energie', desc: 'Was der Turm darauf zerstört, bringt 60\u00A0% mehr Energie.', farbe: '#FFC65C', gold: 0.6 }
-  };
-
-  /* ---------- Talente: Wahl bei Turmstufe 5, 10, 15 und 20 ---------- */
-  const T = (name, desc, e) => ({ name, desc, e });
-  TD.TALENT_AT = [5, 10, 15, 20];
-  TD.TALENTS = {
-    puls: [
-      [T('Schnelllader', '+15\u00A0% Tempo', { rate: 0.15 }), T('Fernlauf', '+15\u00A0% Reichweite', { range: 0.15 })],
-      [T('Brandpuls', 'Treffer setzen in Brand', { burn: 0.35 }), T('Schwachpunkt', '+15\u00A0% kritische Treffer', { crit: 0.15 })],
-      [T('Splitterschuss', 'Treffer springen auf ein weiteres Ziel', { chain: 1 }), T('Flakmodus', '+50\u00A0% Schaden gegen Flieger', { air: 0.5 })],
-      [T('Zwillingsrohr', 'Feuert immer auf ein Ziel mehr', { multi: 1 }), T('Henker', 'Zerstört Gegner unter 12\u00A0% sofort', { execute: 0.12 })]
-    ],
-    moerser: [
-      [T('Schwere Ladung', '+15\u00A0% Schaden', { dmg: 0.15 }), T('Weite Streuung', '+15\u00A0% Umkreis', { splash: 0.15 })],
-      [T('Klebeplasma', 'Getroffene brennen', { burn: 0.4 }), T('Kälteplasma', 'Getroffene werden gebremst', { frost: 0.35 })],
-      [T('Panzerfresser', 'Treffer reißen Panzer auf', { shred: 0.12 }), T('Sparladung', '15\u00A0% günstiger', { cost: 0.15 })],
-      [T('Doppelschlag', 'Jeder dritte Schuss kommt doppelt', { double: 0.34 }), T('Kettenreaktion', 'Was er zerstört, explodiert', { boom: 0.25 })]
-    ],
-    anker: [
-      [T('Starkes Feld', 'Bremst 6\u00A0% stärker', { slow: 0.06 }), T('Weites Feld', '+15\u00A0% Reichweite', { range: 0.15 })],
-      [T('Reißfeld', 'Gebremste nehmen 10\u00A0% mehr Schaden', { vuln: 0.1 }), T('Sparfeld', '20\u00A0% günstiger', { cost: 0.2 })],
-      [T('Sichtfeld', 'Enttarnt alles im Feld', { sight: 1 }), T('Bergung', 'Besiegte im Feld bringen 25\u00A0% mehr', { bountyAura: 0.25 })],
-      [T('Ereignishorizont', 'Bremst 10\u00A0% stärker und weiter', { slow: 0.1, range: 0.1 }), T('Zermalmen', 'Gebremste nehmen 20\u00A0% mehr Schaden', { vuln: 0.2 })]
-    ],
-    nova: [
-      [T('Heißer Ring', '+15\u00A0% Schaden', { dmg: 0.15 }), T('Weiter Ring', '+12\u00A0% Reichweite', { range: 0.12 })],
-      [T('Frostring', 'Treffer bremsen', { frost: 0.25 }), T('Glutring', 'Treffer setzen in Brand', { burn: 0.3 })],
-      [T('Sparring', '15\u00A0% günstiger', { cost: 0.15 }), T('Bohrkranz', 'Treffer reißen Panzer auf', { shred: 0.03 })],
-      [T('Kettenreaktion', 'Was er zerstört, explodiert', { boom: 0.25 }), T('Raserei', '+30\u00A0% Tempo', { rate: 0.3 })]
-    ],
-    tesla: [
-      [T('Hochspannung', '+15\u00A0% Schaden', { dmg: 0.15 }), T('Langer Blitz', '+15\u00A0% Reichweite', { range: 0.15 })],
-      [T('Überschlag', 'Zwei Sprünge mehr', { chain: 2 }), T('Entladung', '+15\u00A0% kritische Treffer', { crit: 0.15 })],
-      [T('Lähmstrom', '10\u00A0% Chance zu lähmen', { stun: 0.1 }), T('Schildbrecher', 'Zieht zwei Schildpunkte mehr', { pierce: 2 })],
-      [T('Dauerstrom', '+30\u00A0% Tempo', { rate: 0.3 }), T('Kältebrand', '+50\u00A0% Schaden gegen Gebremste', { kalt: 0.5 })]
-    ],
-    laser: [
-      [T('Klares Prisma', '+15\u00A0% Schaden', { dmg: 0.15 }), T('Lange Linse', '+12\u00A0% Reichweite', { range: 0.12 })],
-      [T('Schildbrecher', 'Zieht Schilde schneller ab', { pierce: 2 }), T('Schmelzstrahl', 'Ziele brennen nach', { burn: 0.3 })],
-      [T('Bossjäger', '+30\u00A0% Schaden gegen Bosse', { boss: 0.3 }), T('Kältebrand', '+40\u00A0% Schaden gegen Gebremste', { kalt: 0.4 })],
-      [T('Zweitstrahl', 'Ein Strahl mehr', { multi: 1 }), T('Henker', 'Zerstört Gegner unter 10\u00A0% sofort', { execute: 0.1 })]
-    ],
-    rakete: [
-      [T('Schwerer Sprengkopf', '+15\u00A0% Schaden', { dmg: 0.15 }), T('Schnelllader', '+15\u00A0% Tempo', { rate: 0.15 })],
-      [T('Brandsatz', 'Getroffene brennen', { burn: 0.35 }), T('Großer Radius', '+25\u00A0% Umkreis', { splash: 0.25 })],
-      [T('Bossjäger', '+30\u00A0% Schaden gegen Bosse', { boss: 0.3 }), T('Schockwelle', '20\u00A0% Chance zu lähmen', { stun: 0.2 })],
-      [T('Zwillingstorpedo', 'Feuert einen Torpedo mehr', { multi: 1 }), T('Volltreffer', '+25\u00A0% kritische Treffer', { crit: 0.25 })]
-    ],
-    relais: [
-      [T('Starkes Signal', '+5\u00A0% Tempo für Nachbarn', { haste: 0.05 }), T('Weites Signal', '+15\u00A0% Reichweite', { range: 0.15 })],
-      [T('Zielhilfe', 'Nachbarn: +6\u00A0% Schaden', { dmgBuff: 0.06 }), T('Sparschaltung', '20\u00A0% günstiger', { cost: 0.2 })],
-      [T('Bergung', 'Besiegte in der Nähe bringen 25\u00A0% mehr', { bountyAura: 0.25 }), T('Taktgeber', '+7\u00A0% Tempo für Nachbarn', { haste: 0.07 })],
-      [T('Kommandonetz', 'Nachbarn: +12\u00A0% Schaden', { dmgBuff: 0.12 }), T('Volle Leistung', '+12\u00A0% Tempo für Nachbarn', { haste: 0.12 })]
-    ]
-  };
-
-  /* ---------- Module ----------
-     werte = Stärke je Seltenheit; fuer: 'schaden' (alle mit eigenem Schaden), 'alle', sonst Liste. text: # wird durch den Wert ersetzt. */
-  TD.RARITY = [
-    { id: 'standard', name: 'Standard', farbe: '#8FA3B8', kristall: 2, ersatz: 12 }, { id: 'selten', name: 'Selten', farbe: '#3FA9FF', kristall: 7, ersatz: 50 },
-    { id: 'episch', name: 'Episch', farbe: '#B25CFF', kristall: 24, ersatz: 180 }, { id: 'legendaer', name: 'Legendär', farbe: '#FFB02E', kristall: 90, ersatz: 600 },
-    { id: 'mythisch', name: 'Mythisch', farbe: '#FF3B4E', kristall: 320 } // nur durch Verschmelzen, nie als Fund
-  ];
-  TD.RMAX = TD.RARITY.length - 1;
-  // Module einer Klasse wirken in deren Türmen stärker (KLASSE_MAL), passen aber fast überall
-  TD.KLASSEN = {
-    impuls: { name: 'Impuls', farbe: '#5CC8FF', tuerme: ['puls', 'nova', 'hangar'], module: ['takter', 'zielrechner', 'doppler', 'zersetzer'] },
-    energie: { name: 'Energie', farbe: '#C79BFF', tuerme: ['tesla', 'laser', 'gravi'], module: ['kettenglied', 'schocker', 'flakrechner', 'verstaerker'] },
-    explosiv: { name: 'Explosiv', farbe: '#FF9A5C', tuerme: ['moerser', 'rakete', 'brenner', 'miner'], module: ['brandsatz', 'todesknall', 'jagdmodul', 'henker'] },
-    feld: { name: 'Feld', farbe: '#6FF2C4', tuerme: ['anker', 'relais'], module: ['linse', 'sparkern', 'kryospule', 'feldspule', 'signalkern'] }
-  };
-  TD.KLASSE_ORDER = Object.keys(TD.KLASSEN);
-  TD.KLASSE_MAL = 1.5;
-  const klasseVon = {};
-  for (const k of TD.KLASSE_ORDER) for (const id of TD.KLASSEN[k].tuerme.concat(TD.KLASSEN[k].module)) klasseVon[id] = k;
-  TD.klasse = id => klasseVon[id]; // Turm oder Modul → Klasse
-  TD.passtGut = (id, kind) => !!kind && klasseVon[id] === klasseVon[kind];
-  const M = (name, k, werte, text, fuer) => ({ name, k, werte, text, fuer: fuer || 'schaden' });
-  TD.MODULES = {
-    verstaerker: M('Verstärker', 'dmg', [0.08, 0.13, 0.2, 0.3, 0.42], '+#\u00A0% Schaden'),
-    takter: M('Takter', 'rate', [0.07, 0.11, 0.17, 0.25, 0.35], '+#\u00A0% Tempo'),
-    linse: M('Linse', 'range', [0.05, 0.08, 0.12, 0.17, 0.23], '+#\u00A0% Reichweite', 'alle'),
-    sparkern: M('Sparkern', 'cost', [0.05, 0.08, 0.12, 0.18, 0.25], '#\u00A0% günstiger', 'alle'),
-    zielrechner: M('Zielrechner', 'crit', [0.06, 0.1, 0.15, 0.22, 0.3], '+#\u00A0% kritische Treffer', ['puls', 'moerser', 'nova', 'tesla', 'rakete']),
-    brandsatz: M('Brandsatz', 'burn', [0.15, 0.24, 0.36, 0.55, 0.77], 'Brand: #\u00A0% Schaden dazu'),
-    kryospule: M('Kryospule', 'frost', [0.12, 0.18, 0.26, 0.36, 0.48], 'Treffer bremsen um #\u00A0%', ['puls', 'moerser', 'nova', 'tesla', 'laser', 'rakete', 'anker']),
-    kettenglied: M('Kettenglied', 'chain', [0, 1, 2, 3, 4], 'Springt auf # weitere', ['puls', 'moerser', 'tesla', 'laser', 'rakete']),
-    schocker: M('Schocker', 'stun', [0.03, 0.05, 0.08, 0.12, 0.165], '#\u00A0% Chance zu lähmen', ['puls', 'moerser', 'tesla', 'rakete']),
-    zersetzer: M('Zersetzer', 'shred', [0.02, 0.03, 0.05, 0.08, 0.11], 'Reißt je Treffer #\u00A0% Panzer auf', ['puls', 'moerser', 'nova', 'rakete']),
-    henker: M('Henker', 'execute', [0, 0.05, 0.08, 0.12, 0.165], 'Zerstört Gegner unter #\u00A0% sofort'),
-    todesknall: M('Todesknall', 'boom', [0, 0.1, 0.16, 0.25, 0.35], 'Zerstörte explodieren mit #\u00A0% ihres Lebens'),
-    jagdmodul: M('Jagdmodul', 'boss', [0.12, 0.2, 0.3, 0.45, 0.63], '+#\u00A0% gegen Bosse'),
-    flakrechner: M('Flakrechner', 'air', [0.15, 0.25, 0.4, 0.6, 0.84], '+#\u00A0% gegen Flieger', ['puls', 'tesla', 'laser', 'rakete']),
-    doppler: M('Doppler', 'double', [0, 0.1, 0.16, 0.25, 0.35], '#\u00A0% Chance auf Doppelschuss', ['puls', 'moerser', 'nova', 'tesla', 'rakete']),
-    feldspule: M('Feldspule', 'slow', [0.02, 0.03, 0.05, 0.08, 0.11], 'Bremst #\u00A0% stärker', ['anker']),
-    signalkern: M('Signalkern', 'haste', [0.03, 0.045, 0.065, 0.1, 0.14], 'Nachbarn: +#\u00A0% Tempo', ['relais'])
-  };
-  TD.MODULE_ORDER = Object.keys(TD.MODULES);
-  TD.moduleFits = function (id, kind) {
-    const f = TD.MODULES[id].fuer;
-    return f === 'alle' || (Array.isArray(f) ? f.includes(kind) : kind !== 'anker' && kind !== 'relais');
-  };
-  // Wert im Turm kind: in der eigenen Klasse stärker, Sprünge zählen ganz
-  TD.moduleWert = function (id, r, kind) {
-    const m = TD.MODULES[id], v = m.werte[r];
-    return !TD.passtGut(id, kind) || !v ? v : m.k === 'chain' ? v + 1 : v * TD.KLASSE_MAL;
-  };
-  TD.moduleText = function (id, r, kind) {
-    const m = TD.MODULES[id], v = TD.moduleWert(id, r, kind);
-    return (id === 'kryospule' && kind === 'anker' ? 'Bremst danach weiter um #\u00A0%' : m.text).replace('#', m.k === 'chain' ? v : String(Math.round(v * 1000) / 10).replace('.', ','));
-  };
-
-  // Nur die Zahl, für Kacheln
-  TD.moduleKurz = function (id, r, kind) {
-    const m = TD.MODULES[id], v = TD.moduleWert(id, r, kind);
-    return m.k === 'chain' ? '+' + v : (m.k === 'cost' ? '−' : ['dmg', 'rate', 'range', 'crit', 'boss', 'air', 'haste', 'burn', 'slow'].includes(m.k) ? '+' : '') + String(Math.round(v * 1000) / 10).replace('.', ',') + '\u00A0%';
   };
 
   /* ---------- Funde: zweimal je Kampf 1 aus 3 ----------

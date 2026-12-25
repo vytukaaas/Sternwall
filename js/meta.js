@@ -5,9 +5,9 @@
   const TD = root.TD = root.TD || {}, M = TD.Meta = {};
   const int = (v, a, b, d) => typeof v === 'number' && isFinite(v) ? Math.floor(TD.clamp(v, a, b)) : d;
   const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, arr = v => Array.isArray(v) ? v : [];
-  const ZAHLEN = ['kaempfe', 'siege', 'besiegt', 'gebaut', 'gestuft', 'versetzt', 'titanen'];
+  const ZAHLEN = ['kaempfe', 'siege', 'besiegt', 'gebaut', 'gestuft', 'versetzt', 'titanen', 'bosse', 'kette'];
 
-  M.neu = () => ({ level: {}, endlos: {}, deck: TD.TOWERS_START.slice(), kraft: { wahl: TD.ABILITY_START.slice(), st: {} }, titanen: {}, funde: [], gesehen: [], zahl: ZAHLEN.reduce((o, k) => (o[k] = 0, o), {}) });
+  M.neu = () => ({ level: {}, endlos: {}, deck: TD.TOWERS_START.slice(), kraft: { wahl: TD.ABILITY_START.slice(), st: {} }, titanen: {}, funde: [], turm: {}, modul: {}, jagd: {}, erfolg: {}, gesehen: [], zahl: ZAHLEN.reduce((o, k) => (o[k] = 0, o), {}) });
 
   M.pruefen = function (raw) {
     raw = obj(raw); const p = M.neu();
@@ -18,6 +18,7 @@
     p.gesehen = [...new Set(arr(raw.gesehen).filter(s => typeof s === 'string' && s.length < 40))].slice(0, 200);
     for (const k of ZAHLEN) p.zahl[k] = int(obj(raw.zahl)[k], 0, 1e9, 0);
     p.deck = arr(raw.deck).filter(k => typeof k === 'string'); if (!p.deck.length) p.deck = TD.TOWERS_START.slice(); M.deckPruefen(p);
+    M.hangarPruefen(p, raw); M.jagdPruefen(p, raw);
     const st = obj(obj(raw.kraft).st); let rest = M.sterne(p);
     for (const id of TD.ABILITY_ORDER) { // Nur was die Sterne auch hergeben
       const start = TD.ABILITY_START.includes(id), n = int(st[id], 0, 3, 0); let hat = start ? 1 : 0;
@@ -68,32 +69,39 @@
   /* ---------- Kampf ----------
      k = { level, stufe } oder { sektor }, dazu seed, deck, kraefte (beim Start festgehalten) und save (Zwischenstand) */
   M.kampf = function (p, ziel, seed) {
-    const k = { seed: seed >>> 0, deck: p.deck.slice(), kraefte: p.kraft.wahl.map(id => ({ id, stufe: M.kraftStufe(p, id) })), save: null };
-    if (ziel.level) { k.level = ziel.level; k.stufe = ziel.stufe || 0; k.sektor = TD.LEVEL[ziel.level - 1].sektor; } else k.sektor = ziel.sektor;
+    const k = { seed: seed >>> 0, deck: p.deck.slice(), kraefte: p.kraft.wahl.map(id => ({ id, stufe: M.kraftStufe(p, id) })), ruest: M.ruestung(p, p.deck), save: null };
+    if (ziel.level) { k.level = ziel.level; k.stufe = ziel.stufe || 0; k.sektor = TD.LEVEL[ziel.level - 1].sektor; } else { k.sektor = ziel.sektor; if (ziel.jagd) k.jagd = true; }
     return k;
   };
   M.kampfPruefen = function (raw) {
-    const q = obj(raw), k = { seed: int(q.seed, 0, 0xffffffff, 1), deck: [...new Set(arr(q.deck))].filter(id => TD.TOWERS[id]).slice(0, TD.DECK_SIZE), kraefte: [], save: null };
+    const q = obj(raw), k = { seed: int(q.seed, 0, 0xffffffff, 1), deck: [...new Set(arr(q.deck))].filter(id => TD.TOWERS[id]).slice(0, TD.DECK_SIZE), kraefte: [], ruest: M.ruestPruefen(q.ruest), save: null };
     const da = new Set(); for (const a of arr(q.kraefte)) { const id = obj(a).id; if (TD.ABILITIES[id] && !da.has(id) && k.kraefte.length < TD.BORD) { da.add(id); k.kraefte.push({ id, stufe: int(a.stufe, 1, 3, 1) }); } }
     if (!k.deck.length || !k.kraefte.length) return null;
-    if (q.level != null) { if (!TD.LEVEL[q.level - 1]) return null; k.level = q.level; k.stufe = int(q.stufe, 0, 2, 0); k.sektor = TD.LEVEL[q.level - 1].sektor; } else if (TD.endlosOpts && TD.SECTORS[q.sektor]) k.sektor = q.sektor; else return null;
+    if (q.level != null) { if (!TD.LEVEL[q.level - 1]) return null; k.level = q.level; k.stufe = int(q.stufe, 0, 2, 0); k.sektor = TD.LEVEL[q.level - 1].sektor; } else if (TD.endlosOpts && TD.SECTORS[q.sektor]) { k.sektor = q.sektor; if (q.jagd === true) k.jagd = true; } else return null;
     if (q.save && typeof q.save === 'object') { const text = JSON.stringify(q.save); if (text.length < 4e5) k.save = JSON.parse(text); if (k.save && k.save.v !== TD.STAND) return null; } // Zwischenstand nach alten Regeln: lieber neu beginnen als ein leeres Feld
     return k;
   };
-  M.kampfOpts = k => Object.assign({}, k.level ? TD.levelOpts(k.level, k.stufe) : TD.endlosOpts(k.sektor, k.seed), { sektor: k.sektor, seed: k.seed, deck: k.deck, kraefte: k.kraefte, resume: k.save });
+  // Geschaffte Wellen: In der Planpause ist die letzte schon geschafft, mitten im Kampf zählt sie noch nicht
+  M.geschafft = g => g.state === 'bereit' || g.state === 'gewonnen' ? g.wave : Math.max(0, g.wave - 1);
+  M.kampfOpts = k => Object.assign({}, k.level ? TD.levelOpts(k.level, k.stufe) : k.jagd ? TD.jagdOpts(k.sektor, k.seed) : TD.endlosOpts(k.sektor, k.seed), { sektor: k.sektor, seed: k.seed, deck: k.deck, kraefte: k.kraefte, gear: M.gear(k.ruest || {}), resume: k.save });
 
   // Rechnet einen beendeten Kampf ab → Bericht für die Oberfläche
   M.abrechnen = function (p, k, g) {
-    const sieg = g.state === 'gewonnen', b = { sieg, kampf: k, welle: g.wave, wellen: g.waveCount, besiegt: g.kills, zeit: Math.round(g.time), huelle: g.hull, maxHuelle: g.maxHull, zahl: Object.assign({}, g.zahl), titanen: g.titanen.slice(), funde: Object.assign({}, g.funde), kette: g.kette, sterne: 0, neueSterne: 0, frei: null, orte: [], titanNeu: [], rekord: false, alt: 0 };
-    const orte = TD.SECTOR_ORDER.filter(s => M.endlosOffen(p, s)), hatte = M.tuerme(p);
+    const sieg = g.state === 'gewonnen', b = { sieg, kampf: k, welle: g.wave, wellen: g.waveCount, besiegt: g.kills, zeit: Math.round(g.time), huelle: g.hull, maxHuelle: g.maxHull, zahl: Object.assign({}, g.zahl), titanen: g.titanen.slice(), funde: Object.assign({}, g.funde), kette: g.kette, sterne: 0, neueSterne: 0, frei: null, orte: [], titanNeu: [], rekord: false, alt: 0, beute: [], hangar: false, raenge: [], jagden: [], pokale: 0, neuePokale: 0, erfolge: [] };
+    const jagden = TD.SECTOR_ORDER.filter(s => M.jagdOffen(p, s)), bereit = M.erfolgeBereit(p).map(id => id + M.erfolg(p, id).da); const orte = TD.SECTOR_ORDER.filter(s => M.endlosOffen(p, s)), hatte = M.tuerme(p), offen = M.hangarOffen(p);
     if (k.level && sieg) {
       b.sterne = TD.sterneFuer(g.hull, g.maxHull); const s = p.level[k.level] || (p.level[k.level] = [0, 0, 0]); b.neueSterne = Math.max(0, b.sterne - s[k.stufe]); s[k.stufe] = Math.max(s[k.stufe], b.sterne);
-      b.frei = M.tuerme(p).find(t => !hatte.includes(t)) || null; b.orte = TD.SECTOR_ORDER.filter(s => M.endlosOffen(p, s) && !orte.includes(s)); if (b.frei) M.insTeam(p, b.frei);
+      b.frei = M.tuerme(p).find(t => !hatte.includes(t)) || null; b.orte = TD.SECTOR_ORDER.filter(s => M.endlosOffen(p, s) && !orte.includes(s)); if (b.frei) M.insTeam(p, b.frei); b.jagden = TD.SECTOR_ORDER.filter(s => M.jagdOffen(p, s) && !jagden.includes(s));
     }
-    if (!k.level) { const e = p.endlos[k.sektor], w = Math.max(0, g.wave - 1); b.alt = e ? e.welle : 0; b.welle = w; if (w > b.alt) { b.rekord = true; p.endlos[k.sektor] = { welle: w, besiegt: g.kills, zeit: b.zeit }; } }
+    if (k.jagd) { const n = M.geschafft(g), vor = M.pokale(p, k.sektor); b.alt = p.jagd[k.sektor] || 0; b.welle = n; if (n > b.alt) { b.rekord = true; p.jagd[k.sektor] = n; } b.pokale = TD.JAGD_POKALE.filter(a => n >= a).length; b.neuePokale = M.pokale(p, k.sektor) - vor; }
+    else if (!k.level) { const e = p.endlos[k.sektor], w = M.geschafft(g); b.alt = e ? e.welle : 0; b.welle = w; if (w > b.alt) { b.rekord = true; p.endlos[k.sektor] = { welle: w, besiegt: g.kills, zeit: b.zeit }; } }
     for (const id of g.titanen) { if (!p.titanen[id] && !b.titanNeu.includes(id)) b.titanNeu.push(id); p.titanen[id] = (p.titanen[id] || 0) + 1; }
     p.funde = TD.FUND_ORDER.filter(id => p.funde.includes(id) || g.funde[id]);
-    const z = p.zahl; z.kaempfe++; if (sieg) z.siege++; z.besiegt += g.kills; z.titanen += g.titanen.length; for (const n of ['gebaut', 'gestuft', 'versetzt']) z[n] += g.zahl[n];
+    // Hangar: Module und Erfahrung
+    b.hangar = !offen && M.hangarOffen(p); const xp = M.erfahrung(k, g, sieg); for (const kind of TD.TOWER_ORDER) if (xp[kind]) { const vor = M.rang(p, kind).rang; M.turmStand(p, kind).xp += xp[kind]; const nach = M.rang(p, kind).rang; b.raenge.push({ kind, xp: xp[kind], vor, nach }); }
+    if (offen) { b.beute = M.beuteFuer(p, k, g, sieg, b.sterne).map(([id, n]) => ({ id, n, neu: M.modulGeben(p, id, n) })); }
+    const z = p.zahl, q = k.level && TD.LEVEL[k.level - 1]; z.bosse += q ? sieg && q.boss ? q.bosse || 1 : 0 : k.jagd ? [0, 1, 2, 3, 5, 7, 9, 11, 14][b.welle] : Math.floor(M.geschafft(g) / 8); z.kette = Math.max(z.kette, g.kette); z.kaempfe++; if (sieg) z.siege++; z.besiegt += g.kills; z.titanen += g.titanen.length; for (const n of ['gebaut', 'gestuft', 'versetzt']) z[n] += g.zahl[n];
+    b.erfolge = M.erfolgeBereit(p).filter(id => !bereit.includes(id + M.erfolg(p, id).da));
     // Meister dieses Kampfes: der Turm mit dem meisten Schaden
     const t = g.towers.slice().sort((a, b) => b.dmgDone - a.dmgDone)[0]; b.held = t && t.dmgDone > 0 ? { kind: t.kind, lvl: t.lvl, branch: t.branch, besiegt: t.kills } : null;
     return b;
@@ -105,7 +113,7 @@
     for (const nr in q.level) roh.level[nr] = q.level[nr].map((n, i) => Math.max(n, (p.level[nr] || [0, 0, 0])[i]));
     for (const s in q.endlos) if (!p.endlos[s] || q.endlos[s].welle > p.endlos[s].welle) roh.endlos[s] = q.endlos[s];
     for (const id in q.titanen) roh.titanen[id] = Math.max(q.titanen[id], p.titanen[id] || 0);
-    roh.funde = p.funde.concat(q.funde); roh.gesehen = p.gesehen.concat(q.gesehen); for (const k of ZAHLEN) roh.zahl[k] = Math.max(p.zahl[k], q.zahl[k]);
+    M.hangarVereinen(roh, p, q); M.jagdVereinen(roh, p, q); roh.funde = p.funde.concat(q.funde); roh.gesehen = p.gesehen.concat(q.gesehen); for (const k of ZAHLEN) roh.zahl[k] = Math.max(p.zahl[k], q.zahl[k]);
     return M.pruefen(roh);
   };
 
