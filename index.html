@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Sternwall</title>
+<meta name="claude:search" content="Sternwall ist ein Tower-Defense-Spiel im Weltall fürs Handy, mit dem Daumen bedient: Türme ziehen, verschmelzen und zu Titanen verbinden, Horden abwehren, im Kampf Funde wählen. Kampagne auf der Mondbasis und Endlos auf sechs Schauplätzen.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sternwall">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#070B1E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070B1E'/%3E%3Cpath d='M16 4l10.400 6v12L16 28 5.600 22V10z' fill='none' stroke='%2325E6FF' stroke-width='2.500'/%3E%3Cpath d='M16 10l3 6-3 6-3-6z' fill='%23FF2E88'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="symbol-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- media=print: Die Schrift darf den Start nicht aufhalten, wenn der Schriftserver hängt -->
+<link id="schrift" rel="stylesheet" media="print" onload="this.media='all'" onerror="this.media='all'" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=Inter:wght@400;500;600&amp;display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="szene" tabindex="-1" aria-label="Kampffeld"></canvas>
+  <div id="ui"></div>
+  <div id="laden" role="status">
+    <div class="lader" aria-hidden="true"></div>
+    <p id="laden-text">Systeme fahren hoch</p>
+    <button id="laden-knopf" class="knopf haupt" type="button" hidden>Nochmal versuchen</button>
+  </div>
+</div>
+
+<script>
+/* Ladehinweis: meldet sich, wenn die 3D-Bibliothek nicht kommt */
+(function () {
+  var text = document.getElementById('laden-text'), knopf = document.getElementById('laden-knopf');
+  window.ladeFehler = function (satz) {
+    var l = document.getElementById('laden');
+    l.className = 'fehler'; l.hidden = false;
+    text.textContent = satz;
+    knopf.hidden = false;
+  };
+  knopf.addEventListener('click', function () { location.reload(); });
+  window.ladeUhr = setTimeout(function () {
+    if (!window.THREE) window.ladeFehler('Die 3D-Bibliothek lädt sehr langsam. Prüfe kurz deine Verbindung.');
+  }, 15000);
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js" crossorigin="anonymous"
+  onerror="ladeFehler('Die 3D-Bibliothek ließ sich nicht laden. Prüfe deine Verbindung und versuch es nochmal.')"></script>
+<script src="js/core.js"></script>
+<script src="js/data.js"></script>
+<script src="js/karte.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/level.js"></script>
+<script src="js/meta.js"></script>
+<script src="js/models.js"></script>
+<script src="js/volk.js"></script>
+<script src="js/titan.js"></script>
+<script src="js/welten.js"></script>
+<script src="js/orte.js"></script>
+<script src="js/abriss.js"></script>
+<script src="js/basis.js"></script>
+<script src="js/view.js"></script>
+<script src="js/save.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/main.js"></script>
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+</body>
+</html>
