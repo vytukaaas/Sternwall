@@ -287,20 +287,21 @@
     licht(q, tf, farbe, k) { return this.add(q, farbe || '#FFFFFF', tf, { glow: k == null ? 1 : k, own: !!farbe }); }
     /* Umgebungsverschattung je Ecke: Formen in ein grobes Raster legen, dann von jeder Ecke ein paar Strahlen in die Halbkugel tasten.
        Gerechnet in Ruhestellung der Knochen; der Boden (y = 0) zählt mit. */
-    verschatten(boden) {
+    verschatten(boden) { for (const _ of this.verschattenG(boden)); return this; }
+    *verschattenG(boden) { // in Häppchen, damit das Bild nicht steht
       const n = this.p.length / 3, Z = this.zelle || 0.055, W = new Float32Array(n * 3), NN = new Float32Array(n * 3), mats = [], v = new T3.Vector3();
       for (const b of this.bones) { const m = T(b.pos[0], b.pos[1], b.pos[2], b.rot[0], b.rot[1], b.rot[2]); if (b.parent >= 0) m.premultiply(mats[b.parent]); mats.push(m); }
-      for (let k = 0; k < n; k++) {
+      for (let k = 0; k < n; k++) { if ((k & 511) === 511) yield;
         const m = mats[this.k[k]]; v.set(this.p[k * 3], this.p[k * 3 + 1], this.p[k * 3 + 2]).applyMatrix4(m); W[k * 3] = v.x; W[k * 3 + 1] = v.y; W[k * 3 + 2] = v.z;
         v.set(this.n[k * 3], this.n[k * 3 + 1], this.n[k * 3 + 2]).transformDirection(m); NN[k * 3] = v.x; NN[k * 3 + 1] = v.y; NN[k * 3 + 2] = v.z;
       }
       const voll = new Set(), key = (x, y, z) => (Math.floor(x / Z) + 512) * 1048576 + (Math.floor(y / Z) + 512) * 1024 + Math.floor(z / Z) + 512;
-      for (let k = 0; k < this.i.length; k += 3) {
+      for (let k = 0, z = 0; k < this.i.length; k += 3) { if ((++z & 127) === 0) yield;
         const [a, b, c] = [this.i[k] * 3, this.i[k + 1] * 3, this.i[k + 2] * 3], l = max(hypot(W[b] - W[a], W[b + 1] - W[a + 1], W[b + 2] - W[a + 2]), hypot(W[c] - W[a], W[c + 1] - W[a + 1], W[c + 2] - W[a + 2])), t = min(24, Math.ceil(l / Z * 1.3));
         for (let i = 0; i <= t; i++) for (let j = 0; j <= t - i; j++) { const u = i / (t || 1), w = j / (t || 1), q = 1 - u - w; voll.add(key(W[a] * q + W[b] * u + W[c] * w, W[a + 1] * q + W[b + 1] * u + W[c + 1] * w, W[a + 2] * q + W[b + 2] * u + W[c + 2] * w)); }
       }
       const merk = new Map();
-      for (let k = 0; k < n; k++) {
+      for (let k = 0; k < n; k++) { if ((k & 63) === 63) yield;
         const i = k * 3, x = W[i], y = W[i + 1], z = W[i + 2], nx = NN[i], ny = NN[i + 1], nz = NN[i + 2], kk = Math.round(x * 400) + ',' + Math.round(y * 400) + ',' + Math.round(z * 400) + ',' + Math.round(nx * 4) + ',' + Math.round(ny * 4) + ',' + Math.round(nz * 4);
         let o = merk.get(kk);
         if (o == null) {
@@ -313,15 +314,15 @@
         }
         this.s[k * 4 + 3] = o;
       }
-      return this;
     }
-    geometry(skinned, boden) {
-      this.verschatten(boden);
+    geometry(skinned, boden) { const g = this.geometryG(skinned, boden); for (let q; ;) if ((q = g.next()).done) return q.value; }
+    *geometryG(skinned, boden) {
+      yield* this.verschattenG(boden); const feld = function* (A, L, f) { const a = new A(L.length); for (let i = 0; i < a.length; i++) { if ((i & 16383) === 16383) yield; a[i] = f(L[i]); } return a; };
       const g = new T3.BufferGeometry(), n = this.p.length / 3;
       g.setAttribute('position', new T3.BufferAttribute(new Float32Array(this.p), 3));
-      g.setAttribute('normal', new T3.BufferAttribute(new Int8Array(this.n.map(v => Math.round(v * 127))), 3, true));
-      g.setAttribute('color', new T3.BufferAttribute(new Uint8Array(this.c.map(v => Math.round(v * 255))), 3, true));
-      g.setAttribute('aSurf', new T3.BufferAttribute(new Uint8Array(this.s.map(v => Math.round(clamp(v, 0, 1) * 255))), 4, true));
+      g.setAttribute('normal', new T3.BufferAttribute(yield* feld(Int8Array, this.n, v => Math.round(v * 127)), 3, true)); yield;
+      g.setAttribute('color', new T3.BufferAttribute(yield* feld(Uint8Array, this.c, v => Math.round(v * 255)), 3, true)); yield;
+      g.setAttribute('aSurf', new T3.BufferAttribute(yield* feld(Uint8Array, this.s, v => Math.round(clamp(v, 0, 1) * 255)), 4, true)); yield;
       if (skinned) {
         const a = new Uint8Array(n * 4), w = new Uint8Array(n * 4);
         for (let k = 0; k < n; k++) { a[k * 4] = this.k[k]; w[k * 4] = 255; }
@@ -511,7 +512,8 @@
     tesla: { h: '#7E45EE', l: '#CFB4FF', d: '#2E1C66', g: '#D3A9FF' }, laser: { h: '#F3EFF4', l: '#DC1F4B', d: '#6A1830', g: '#FF4F7C' },
     rakete: { h: '#77923B', l: '#CBDB92', d: '#2F3D1C', g: '#FFD34D' }, relais: { h: '#14AE9E', l: '#B4FBEF', d: '#0D4648', g: '#74FFE6' },
     brenner: { h: '#E23A1C', l: '#FFC98A', d: '#4A1610', g: '#FFB03C' }, hangar: { h: '#EDF2F6', l: '#2FBF6E', d: '#23443A', g: '#8FFFB4' },
-    miner: { h: '#4C5568', l: '#FFC93A', d: '#22262F', g: '#FF5A3C' }, gravi: { h: '#2C2F6B', l: '#D9B4FF', d: '#14153A', g: '#C27BFF' }
+    miner: { h: '#4C5568', l: '#FFC93A', d: '#22262F', g: '#FF5A3C' }, gravi: { h: '#2C2F6B', l: '#D9B4FF', d: '#14153A', g: '#C27BFF' },
+    klinge: { h: '#D62F6B', l: '#FFC4D6', d: '#451029', g: '#FF9CBC' }, schall: { h: '#8FCB1B', l: '#F0FFC0', d: '#26380F', g: '#DCFF62' }
   };
   M.farben = PAL;
   // Lack: andere Grundfarben, der Akzent bleibt die Erkennungsfarbe des Turms (TD.LACKE in hangar.js)
@@ -782,8 +784,54 @@
   };
   const i6 = a => Math.round(a * 100) % 2;
 
+  // Sägeblatt, liegt flach, Radius r mit n Zähnen
+  function saegeblatt(B, r, n, tf, farbe, licht) {
+    B.push(tf || T(0, 0, 0)); B.add(lathe([[r * 0.3, -0.014], [r * 0.84, -0.014, 'w'], [r * 0.86, 0], [r * 0.84, 0.014, 'w'], [r * 0.3, 0.014], [r * 0.28, 0]], 30), STAHL, null, ME);
+    rundum(n, 0, a => { B.push(T(0, 0, 0, 0, -a, 0)); B.add(plate([[r * 0.8, -r * 0.17], [r * 1.02, r * 0.1], [r * 0.8, r * 0.13]], 0.022, 0.005), WEISS, T(0, 0, 0, H, 0, 0), ME); B.pop(); });
+    B.add(cyl(r * 0.36, 0.05, 0.012, 18, null, true), farbe, T(0, 0, 0), LACK); rundum(4, 0.4, (a, c, s) => B.add(box(r * 0.2, 0.034, r * 0.09, 0.006), farbe, T(r * 0.54 * c, 0, r * 0.54 * s, 0, -a, 0), LACK)); B.licht(cyl(r * 0.15, 0.062, 0.005, 12, null, true), null, licht); B.pop();
+  }
+  /* Klingenwerfer: himbeerrot, flacher Drehkranz, zwei Schienen, dazwischen dreht sich ein Sägeblatt. a = Scheiben im Fächer, b = eine riesige Scheibe mit Schutzbügel */
+  BAU.klinge = (B, st, w) => {
+    const K = PAL.klinge, y = 0.18, k = [0, 1, 1.08, 1.12, 1.2][st], r = w === 'b' ? (st > 3 ? 0.36 : 0.32) : 0.22 * k;
+    B.add(cyl(0.44, 0.09, 0.028, 32), K.d, null, MATT); B.add(lathe([[0.4, 0.08], [0.37, 0.15], [0.28, 0.18, 'w'], [0, 0.18]], 32), K.h, null, LACK); rundum(12, 0, (a, c, s, i) => i % 3 ? B.add(box(0.05, 0.03, 0.045, 0.006), STAHL, T(0.405 * c, 0.095, 0.405 * s, 0, -a, 0), ME) : B.licht(box(0.05, 0.034, 0.06, 0.006), T(0.405 * c, 0.095, 0.405 * s, 0, -a, 0), K.g));
+    B.bone('kopf', 'basis', [0, y, 0]); B.add(cyl(0.25, 0.06, 0.018, 24), EISEN, null, ME);
+    // Motor im Rücken mit Kühlrippen und Auspuff
+    B.add(box(0.24, 0.24, 0.34, 0.05), K.h, T(-0.26, 0.16, 0), LACK); for (let i = 0; i < 4; i++) B.add(box(0.02, 0.17, 0.26, 0.005), K.d, T(-0.39 - i * 0.024, 0.15, 0), MATT); for (const s of [-1, 1]) { B.add(cyl(0.036, 0.2, 0.008, 12), KUPFER, T(-0.29, 0.2, s * 0.14, 0, 0, 0.35), ME); B.licht(cyl(0.024, 0.012, 0, 10), T(-0.36, 0.392, s * 0.14, 0, 0, 0.35), '#FFB46B'); }
+    B.bone('waffe', 'kopf', [0.02, 0.2, 0]);
+    const L = 0.46 * k, z = w === 'b' ? 0.24 : 0.17 * k; for (const s of [-1, 1]) { B.add(plate([[-0.24, -0.05], [L - 0.06, -0.05], [L, 0], [L - 0.06, 0.05], [-0.24, 0.05]], 0.06, 0.018), st > 2 ? K.l : K.h, T(0, -0.05, s * z), LACK); B.licht(box(L * 0.8, 0.012, 0.016, 0.003), T(L * 0.36, 0.008, s * z), K.g); B.add(niet(0.026), GOLD, T(-0.1, -0.05, s * (z + 0.032), s * H, 0, 0), ME); }
+    if (w === 'a') { const n = st > 3 ? 3 : 2; for (let i = 0; i < n; i++) { B.bone('blatt' + i, 'waffe', [0.1 - i * 0.05, 0.03 + i * 0.105, 0]); saegeblatt(B, r * (1.06 - i * 0.12), 11, null, i % 2 ? K.l : K.h, K.g); } B.on('waffe').add(cyl(0.026, 0.12 + n * 0.1, 0.006, 10), GOLD, T(0.05, -0.04, 0), ME); }
+    else { B.bone('blatt0', 'waffe', [w === 'b' ? 0.12 : 0.1, 0.05, 0]); saegeblatt(B, r, w === 'b' ? 16 : 11, null, K.h, K.g); }
+    if (w === 'b') { B.on('waffe'); const p = []; for (let i = 0; i <= 10; i++) { const a = PI * 0.62 + i / 10 * PI * 0.76; p.push([0.12 + (r + 0.07) * cos(a), 0.05, (r + 0.07) * sin(a)]); } B.add(sweep(p, eckig(0.07, 0.13, 0.02)), K.h, null, LACK); B.add(sweep(p.map(q => [q[0], 0.13, q[2]]), rund(0.014, 5)), st > 3 ? GOLD : STAHL, null, ME); }
+    else if (st > 1) for (const s of [-1, 1]) B.add(plate([[-0.1, 0], [0.13, 0], [0.05, 0.17], [-0.12, 0.17]], 0.05, 0.014), K.d, T(-0.12, 0.0, s * (z + 0.05)), LACK);
+    return { y, R: 0.48, muzzle: ['waffe', L, 0.04, 0], ruck: 0.12, h: 0.7, anim(s, c, t, dt) { const P = c.P || 1; s.spin = max(0.25, s.spin - dt * 0.6); if (c.neu) s.spin = 1; s.w = (s.w || 0) + dt * (4 + 22 * s.spin); for (let i = 0; i < 3; i++) { const b = s.b['blatt' + i]; if (!b) break; const u = clamp((s.tau - P * 0.55 - i * 0.08) / 0.22, 0, 1); b.rotation.y = -s.w * (1 + i * 0.2); b.scale.setScalar(max(0.02, u * (1.25 - 0.25 * u))); } } }; // Scheibe weg nach dem Wurf, dann schiebt sich die nächste ein
+  };
+
+  /* Schallwerfer: limettengrün mit dunklem Fuß, großer Trichter mit schwingender Membran. a = vier Hörner rundum, b = Stimmgabel davor */
+  BAU.schall = (B, st, w) => {
+    const K = PAL.schall, y = 0.2, k = [0, 1, 1.1, 1.14, 1.24][st];
+    B.add(prism(6, 0.46, 0.1, 0.03), K.d, null, MATT); B.add(prism(6, 0.36, 0.1, 0.03), K.h, T(0, 0.09, 0), LACK); rundum(6, PI / 6, (a, c, s, i) => { B.licht(box(0.014, 0.045, 0.16, 0.004), T(0.318 * c, 0.14, 0.318 * s, 0, -a, 0), i % 2 ? K.l : K.g); B.add(cyl(0.05, 0.06, 0.012, 12), DUNKEL, T(0.44 * c, 0.02, 0.44 * s), MATT); });
+    B.bone('kopf', 'basis', [0, y, 0]); B.add(cyl(0.22, 0.06, 0.018, 24), STAHL, null, ME);
+    // Trichter entlang +X: Schale, Goldrand, Ringe, Membran
+    const horn = (R, l, bone, eltern, pos, dreh) => {
+      B.bone(bone, eltern, pos, dreh); B.add(lathe([[0, -0.13], [R * 0.42, -0.12], [R * 0.5, -0.02, 'w'], [R * 0.5, 0.04], [R * 0.72, l * 0.5], [R, l, 'w'], [R * 1.03, l + 0.025], [R * 0.93, l + 0.02], [R * 0.62, l * 0.5], [R * 0.4, 0.09], [0, 0.09]], 30), K.h, laengsX(0, 0, 0), LACK);
+      B.add(wulst(R * 1.0, 0.02, 34), st > 2 ? GOLD : K.l, T(l + 0.012, 0, 0, 0, 0, H), st > 2 ? ME : LACK); for (const u of [0.45, 0.8]) B.licht(reif(R * (0.52 + 0.46 * u), 0.009, 30), T(l * u + 0.03, 0, 0, 0, 0, H), K.g, 0.9);
+    };
+    const membran = (R, bone, eltern, x) => { B.bone(bone, eltern, [x, 0, 0]); B.add(lathe([[0, 0.03], [R * 0.4, 0.012], [R * 0.52, 0], [0, 0]], 24), K.d, laengsX(0, 0, 0), LACK); B.licht(dome(R * 0.2, 0.05, 14, 5), laengsX(0.02, 0, 0), K.g, 1); };
+    if (w === 'a') { // Donnerhall: vier Hörner, darüber eine Glocke
+      for (let i = 0; i < 4; i++) { horn(0.17 * (st > 3 ? 1.12 : 1), 0.24, 'horn' + i, 'kopf', [0, 0.2, 0], [0, i * H + PI / 4, 0]); membran(0.2, 'mem' + i, 'horn' + i, 0.11); for (const q of ['horn' + i]) B.on(q); }
+      B.on('kopf').add(cyl(0.17, 0.3, 0.03, 20, 0.12), K.d, T(0, 0.05, 0), LACK); B.add(lathe([[0.24, 0], [0.22, 0.03, 'w'], [0.17, 0.09], [0.13, 0.19], [0, 0.22]], 26), st > 3 ? GOLD : K.l, T(0, 0.4, 0), ME); B.licht(reif(0.235, 0.014, 34), T(0, 0.4, 0), K.g); B.licht(sphere(0.045, 12, 8), T(0, 0.65, 0), K.g);
+      return { y, R: 0.48, muzzle: ['kopf', 0, 0.35, 0], dreht: false, h: 0.95, anim(s, c, t) { for (let i = 0; i < 4; i++) { s.b['mem' + i].position.x = 0.11 + 0.012 * sin(t * 30 + i) + 0.1 * c.k; s.b['horn' + i].scale.setScalar(1 + 0.08 * c.k); } s.u.uGlow.value = 0.8 + 0.15 * sin(t * 4) + 0.7 * c.k; } };
+    }
+    for (const s of [-1, 1]) B.add(plate([[-0.13, 0], [0.13, 0], [0.07, 0.34 * k], [-0.07, 0.34 * k]], 0.055, 0.018), K.d, T(-0.02, 0.03, s * 0.2 * k), LACK);
+    B.bone('waffe', 'kopf', [0, 0.31 * k, 0], [0, 0, 0.06]); const R = 0.29 * k * (w ? 0.94 : 1), l = 0.27 * k; horn(R, l, 'horn0', 'waffe', [0, 0, 0]); membran(R, 'mem0', 'horn0', 0.11);
+    B.on('waffe').add(cyl(0.09, 0.12, 0.02, 16), DUNKEL, laengsX(-0.24, 0, 0), LACK); for (let i = 0; i < 3; i++) B.add(wulst(0.095, 0.012, 18), STAHL, T(-0.14 - i * 0.036, 0, 0, 0, 0, H), ME); for (const s of [-1, 1]) B.add(cyl(0.05, 0.05, 0.01, 14), GOLD, T(0, 0, s * 0.215 * k, s * H, 0, 0), ME);
+    if (st > 1 && !w) for (const s of [-1, 1]) { B.add(box(0.2, 0.09, 0.09, 0.02), K.l, T(-0.08, 0.17 * k, s * 0.1), LACK); B.licht(cyl(0.028, 0.012, 0, 10), laengsX(0.022, 0.17 * k, s * 0.1), K.g); }
+    if (w === 'b') { B.bone('gabel', 'waffe', [l + 0.06, 0, 0]); for (const s of [-1, 1]) { B.add(sweep(kurve([[-0.16, 0, s * R * 1.02], [0.04, 0, s * R * 0.98], [0.12, 0, s * 0.1], [0.42 + (st > 3 ? 0.1 : 0), 0, s * 0.085]], 12), eckig(0.05, 0.07, 0.012)), st > 3 ? GOLD : STAHL, null, ME); B.licht(sphere(0.034, 10, 7), T(0.42 + (st > 3 ? 0.1 : 0), 0, s * 0.085), K.g, 1); } }
+    return { y, R: 0.48, muzzle: ['waffe', l + (w === 'b' ? 0.4 : 0.05), 0, 0], ruck: 0.08, h: 0.95 * k, anim(s, c, t) { s.b.mem0.position.x = 0.11 + 0.01 * sin(t * 34) + 0.13 * c.k; s.b.horn0.scale.set(1 + 0.1 * c.k, 1 + 0.2 * c.k, 1 + 0.2 * c.k); if (s.b.gabel) s.b.gabel.scale.z = 1 + 0.05 * sin(t * 60) * (0.3 + 2 * c.k); s.u.uGlow.value = 0.8 + 0.15 * sin(t * 4) + 0.7 * c.k; } };
+  };
+
   // Bausteine für die Schauplätze
-  Object.assign(M, { bau: () => new Builder(), T, box, lathe, cyl, prism, sphere, dome, sweep, plate, warp, kurve, rund, eckig, wulst, reif, okta, niet, laengsX, ME, LACK, MATT });
+  Object.assign(M, { bau: () => new Builder(), T, box, lathe, cyl, prism, sphere, dome, sweep, plate, warp, kurve, rund, eckig, wulst, reif, okta, niet, laengsX, ME, LACK, MATT, saegeblatt });
   /* Feinheiten je Turm: Leitungen, Nieten, Anzeigen, Warnstreifen, Vorräte. Liegt auf dem Grundkörper, die Silhouette bleibt. */
   const kabel = (B, pts, f, r) => B.add(sweep(kurve(pts, 9), rund(r || 0.018, 5)), f || RUSS, null, { gloss: 0.5 });
   const warnung = (B, l, t) => { for (let i = 0; i < 5; i++) B.add(box(l / 5, 0.012, 0.045, 0.002), i % 2 ? RUSS : GOLD, t.clone().multiply(T((i - 2) * l / 5, 0, 0)), MATT); };
@@ -834,6 +882,14 @@
     miner(B, st, w) {
       B.on('basis'); rundum(8, PI / 8, (a, c, s, i) => lampe(B, 0.39 * c, 0.095, 0.39 * s, i % 2 ? '#FF5A3C' : '#FFE08A', 0.015)); for (const [x, z] of [[-0.3, 0.24], [-0.24, 0.32]]) { B.add(cyl(0.05, 0.03, 0.01, 12), PAL.miner.d, T(x, 0.08, z), LACK); B.licht(sphere(0.016, 7, 5), T(x, 0.118, z), '#FF5A3C'); }
       B.on('kopf'); for (const s of [-1, 1]) { for (const x of [-0.14, 0, 0.12]) B.add(niet(0.014), WEISS, T(x, 0.11, s * 0.135, s * H, 0, 0), ME); kabel(B, [[-0.18, 0.1, s * 0.12], [-0.28, 0.16, s * 0.08], [-0.2, 0.22, s * 0.05]], RUSS, 0.018); }
+    },
+    klinge(B, st, w) {
+      B.on('basis'); rundum(3, 0.5, (a, c, s) => { B.push(T(0, 0, 0, 0, -a, 0)); warnung(B, 0.15, T(0.425, 0.05, 0, 0, H, 0)); B.pop(); }); for (const [x, z] of [[-0.3, 0.28], [-0.22, 0.34]]) B.add(cyl(0.055, 0.022, 0.005, 14), STAHL, T(x, 0.09, z), ME);
+      B.on('kopf'); for (const s of [-1, 1]) { for (const x of [-0.33, -0.2]) B.add(niet(0.016), WEISS, T(x, 0.235, s * 0.172, s * H, 0, 0), ME); kabel(B, [[-0.22, 0.27, s * 0.1], [-0.1, 0.32, s * 0.13], [-0.04, 0.2, s * 0.14]], RUSS, 0.018); } lampe(B, -0.24, 0.295, 0, '#FFE08A', 0.022);
+    },
+    schall(B, st, w) {
+      B.on('basis'); rundum(3, 0.2, (a, c, s) => kabel(B, [[0.2 * c, 0.2, 0.2 * s], [0.38 * c, 0.24, 0.38 * s], [0.44 * c, 0.05, 0.44 * s]], RUSS, 0.022)); B.add(box(0.1, 0.1, 0.17, 0.016), PAL.schall.d, T(-0.36, 0.16, 0), LACK); for (let i = 0; i < 4; i++) B.licht(box(0.012, 0.02 + 0.016 * (i % 3), 0.018, 0.002), T(-0.415, 0.16, -0.054 + i * 0.036), '#DCFF62');
+      if (w !== 'a') { B.on('waffe'); rundum(8, 0, (a, c, s) => B.add(niet(0.013), WEISS, T(-0.08, 0.125 * c, 0.125 * s), ME)); }
     },
     gravi(B, st, w) {
       B.on('basis'); rundum(9, 0.2, (a, c, s, i) => i % 3 ? B.add(niet(0.018), PAL.gravi.l, T(0.4 * c, 0.09, 0.4 * s), ME) : lampe(B, 0.4 * c, 0.105, 0.4 * s, '#F3B8FF', 0.018)); rundum(3, 1.5, (a, c, s) => kabel(B, [[0.13 * c, 0.21, 0.13 * s], [0.26 * c, 0.25, 0.26 * s], [0.38 * c, 0.05, 0.38 * s]], '#4A3E9A', 0.022));
@@ -1319,8 +1375,9 @@
     return B.geometry(false);
   };
   const schuss = {};
-  M.shot = function (kind) { // Torpedos, entlang +X
+  M.shot = function (kind) { // Torpedos, entlang +X; Sägeblatt liegt flach, Radius 1
     M.init(); if (schuss[kind]) return schuss[kind];
+    if (kind === 'klinge') { const B = new Builder(); B.push(T(0, 0, 0, 0, 0, 0, [1, 2.6, 1])); saegeblatt(B, 1, 13, null, PAL.klinge.h, PAL.klinge.g); B.pop(); return schuss[kind] = { geometry: B.geometry(false), material: M.materials.netz }; }
     const B = new Builder(), g = kind === 'brecher'; B.push(T(g ? -0.3 : -0.14, 0, 0, 0, 0, -H)); torpedo(B, g ? 0.12 : 0.06, g ? 0.7 : 0.34, WEISS); B.pop();
     return schuss[kind] = { geometry: B.geometry(false), material: M.materials.netz };
   };

@@ -85,6 +85,7 @@
     if (kind === 'anker') { s.slow = Math.min(SLOW_MAX, s.slow + n('slow')); s.vuln = (s.vuln || 0) + n('vuln'); s.sight = n('sight'); }
     if (kind === 'hangar') { s.drohnen += n('multi'); s.multi = 1; }
     if (kind === 'miner') { s.vorrat += 3 * n('multi'); s.multi = 1; }
+    if (kind === 'schall') { s.stoss *= 1 + n('stoss'); s.multi = 1; }
     if (kind === 'gravi') { s.sog *= 1 + n('splash'); if (s.knall) s.knall *= d; s.multi = 1; }
     if (T.titan && s.knall) s.knall *= d;
     if (kind === 'relais') { s.haste += n('haste'); s.dmgBuff = (s.dmgBuff || 0) + n('dmgBuff'); }
@@ -370,6 +371,7 @@
       const kalt = e.slow > 0.05 || g.freeze > 0;
       if (t.k.splittereis && kalt && t.kind === 'moerser') d *= 1.3;
       if (t.k.kollaps && e.sog > 0 && t.kind === 'moerser') { d *= 1.7; wirkt('kollaps', t, e.x, e.y, e.h); }
+      if (t.k.eisklang && kalt && t.kind === 'schall') { d *= 1.35; wirkt('eisklang', t, e.x, e.y, e.h); }
       if (t.k.dampf && kalt && t.kind === 'brenner') { d *= 1.4; wirkt('dampf', t, e.x, e.y, e.h); }
       if (t.k.plasmasturm) { if (t.kind === 'nova') { if (e.auf <= 0) wirkt('plasmasturm', t, e.x, e.y, e.h); e.auf = 2.5; } else if (t.kind === 'tesla' && e.auf > 0) d *= 1.6; }
       const cr = s.crit + (e.mark > 0 ? 0.3 : 0);
@@ -379,6 +381,7 @@
       if (got > 0) hitEvent(t, e, kind, got, crit);
       if (!e.dead && !schild) {
         if (s.burn) { e.burn += got * s.burn; e.burnBy = t; }
+        if (t.k.glutklinge && t.kind === 'klinge') { e.burn += got * 0.45; e.burnBy = t; wirkt('glutklinge', t, e.x, e.y, e.h); }
         if (s.shred) e.shred = Math.min(1, e.shred + s.shred);
         if (s.stun && rng() < s.stun * k) stunEnemy(e, 0.7);
         if (t.k.schockfrost && kalt && t.kind === 'tesla' && rng() < 0.35) { if (stunEnemy(e, 0.6)) { wirkt('schockfrost', t, e.x, e.y, e.h); } }
@@ -651,13 +654,7 @@
           t.tPush -= DT * (1 + t.haste);
           if (t.tPush <= 0 && g.freeze <= 0) {
             t.tPush = s.pushEvery;
-            for (const e of enemies) {
-              const q = R + e.r * 0.5;
-              if (e.front || e.jump > 0 || e.pushPause > 0 || TD.dist2(t.x, t.y, e.x, e.y) > q * q) continue;
-              e.push = Math.min(e.d, s.push * (e.boss ? BOSS_PUSH : 1) * Math.pow(PUSH_FADE, e.pushN));
-              e.pushN++;
-              e.pushPause = 1.5;
-            }
+            for (const e of enemies) { const q = R + e.r * 0.5; if (TD.dist2(t.x, t.y, e.x, e.y) <= q * q) stossen(e, s.push); }
             emit({ t: 'push', tower: t, x: t.x, y: t.y, r: R });
           }
         }
@@ -704,6 +701,12 @@
       t.aim += d > m ? m : d < -m ? -m : d;
       if (t.aim > Math.PI) t.aim -= 2 * Math.PI; else if (t.aim < -Math.PI) t.aim += 2 * Math.PI;
       return Math.abs(d) < 0.3;
+    }
+
+    // Rückstoß auf der eigenen Bahn: jeder weitere wirkt schwächer, damit niemand ewig hängen bleibt
+    function stossen(e, weit, echo) {
+      if (e.dead || e.front || e.jump > 0 || (e.pushPause > 0 && !echo) || g.freeze > 0) return false;
+      e.push = Math.max(Math.min(e.push, e.d), Math.min(e.d, weit * (e.boss ? BOSS_PUSH : 1) * Math.pow(PUSH_FADE, e.pushN))); e.pushN++; e.pushPause = 1.5; return true;
     }
 
     /* ---------- Geschosse ---------- */
@@ -798,6 +801,7 @@
         s.age += DT; s.life -= DT; s.stats = s.tower ? s.tower.stats : OHNE;
         if (s.kind === 'puls') pulsStep(s);
         else if (s.kind === 'saege') saegeStep(s);
+        else if (s.kind === 'klinge') klingeStep(s);
         else if (s.kind === 'rakete' || s.kind === 'brecher') rocketStep(s);
         else { // Plasma fliegt im Bogen
           s.x += s.vx * DT; s.y += s.vy * DT;
@@ -909,9 +913,11 @@
       if (kind === 'brenner') return brennerStep(t, st, speed);
       if (kind === 'hangar' || st.werk === 'flotte') return hangarStep(t, st, speed);
       if (kind === 'miner') return minerStep(t, st, speed);
+      if (kind === 'schall' && t.rest > 0 && (t.rest -= DT) <= 0) { t.rest = 0; if (enemies.length) { schallwelle(t, st, 0.5); wirkt('echo', t); } }
       if (t.cd > 0) t.cd -= DT * speed;
       if (!enemies.length) { t.target = null; return; }
       if (kind === 'nova') return novaStep(t, st);
+      if (st.werk === 'mahl') return mahlStep(t, st);
       if (st.werk === 'lanze' || st.werk === 'krone' || st.werk === 'sonne') return titanStep(t, st);
 
       // Puls, Mörser, Torpedo, Tesla: Ziel halten, Kopf mitdrehen, bei Ladung neu wählen und feuern
@@ -938,7 +944,9 @@
         const n = st.multi > 1 ? seek(t, st.range, Math.min(8, st.multi), true) : 0;
         if (n) for (let i = 0; i < n; i++) firePuls(t, picks[i]); else firePuls(t, e);
         fireEvent(t, 'puls');
-      } else if (kind === 'gravi') { fireLoch(t, e); fireEvent(t, 'loch'); }
+      } else if (kind === 'klinge') { for (let i = 0; i < st.multi; i++) wurf(t, t.aim + (i - (st.multi - 1) / 2) * 0.42 + m * 0.24); fireEvent(t, 'klinge'); }
+      else if (kind === 'schall') { schallwelle(t, st, 1); if (t.k.echo) t.rest = 0.36; }
+      else if (kind === 'gravi') { fireLoch(t, e); fireEvent(t, 'loch'); }
       else if (kind === 'moerser') { for (let i = 0; i < st.multi; i++) firePlasma(t, e, m || i); fireEvent(t, 'plasma'); }
       else if (kind === 'tesla') {
         fireEvent(t, 'blitz');
@@ -1048,6 +1056,45 @@
         if (t.tFire <= 0) { t.tFire = 0.5; fireEvent(t, 'nova'); }
         if (form.nova === 'saege' && (t.salve = (t.salve + 1) % 6) === 0) for (let i = 0; i < 6; i++) saege(t, i * 1.0472 + t.kills, dmg * 2.2);
       } else t.cd = 0.05;
+    }
+
+    /* Klingenwerfer: Die Scheibe fliegt bis zum Wendepunkt (tx, ty), bleibt dort st.steht Sekunden und kehrt zum Turm zurück, auch wenn er umgezogen ist.
+       age zählt den Hinflug; danach ist speed das Tempo des Rückflugs. th = schon ein zweites Mal unterwegs (Schwungrad). */
+    const KLINGE_HIN = 0.6;
+    function wurf(t, a, nochmal) {
+      const st = t.stats, s = shoot('klinge', t, t.x, t.y, 0.3), R = st.range + 0.25; s.tx = t.x + Math.cos(a) * R; s.ty = t.y + Math.sin(a) * R; s.vx = Math.cos(a); s.vy = Math.sin(a);
+      s.dmg = st.dmg * (1 + t.dmgBuff); s.r = 0.26 + (st.breit || 0); s.life = 6; s.th = nochmal ? 1 : 0;
+    }
+    function klingeStep(s) {
+      const t = s.tower; if (!t || s.life <= 0) { s.dead = true; return; } const steht = s.stats.steht || 0, hin = s.age < KLINGE_HIN;
+      if (hin || s.age > KLINGE_HIN + steht) {
+        const zx = hin ? s.tx : t.x, zy = hin ? s.ty : t.y, dx = zx - s.x, dy = zy - s.y, d = Math.hypot(dx, dy) || 1e-6;
+        if (hin) s.speed = 2 * (s.stats.range + 0.25) / KLINGE_HIN * (1 - s.age / KLINGE_HIN); else s.speed = Math.min(10, (s.speed || 0) + 15 * DT);
+        const w = Math.min(d, s.speed * DT); s.vx = dx / d; s.vy = dy / d; s.x += s.vx * w; s.y += s.vy * w;
+        if (!hin && d - w < 0.12) { s.dead = true; if (t.k.schwungrad && !s.th && !(t.stun > 0) && !(t.flug > 0) && enemies.length && seek(t, s.stats.range, 1, false)) { const e = picks[0]; wurf(t, Math.atan2(e.y - t.y, e.x - t.x), true); wirkt('schwungrad', t); } return; }
+      } else s.speed = 0;
+      if ((s.funken -= DT) > 0) return; s.funken = 0.08;
+      for (let i = 0, n = enemies.length; i < n; i++) { const e = enemies[i], q = s.r + e.r; if (!e.dead && (!e.fly || s.stats.air) && (!e.ghost || e.seen) && TD.dist2(e.x, e.y, s.x, s.y) < q * q) treffer(t, e, s.dmg, 'kinetik', 0.2, false, 'klinge'); }
+    }
+    // Schallwelle: trifft alles im Kegel, schiebt zurück, bricht Schilde
+    function schallwelle(t, st, k) {
+      const dmg = st.dmg * (1 + t.dmgBuff) * k, ux = Math.cos(t.aim), uy = Math.sin(t.aim), rund = st.kegel > 3, c = Math.cos(st.kegel); fireEvent(t, 'schall'); emit({ t: 'schall', tower: t, x: t.x, y: t.y, a: t.aim, r: st.range, kegel: st.kegel, k });
+      for (let i = 0, n = enemies.length; i < n; i++) {
+        const e = enemies[i], dx = e.x - t.x, dy = e.y - t.y, d = Math.hypot(dx, dy), l = dx * ux + dy * uy; if (e.dead || d > st.range + e.r * 0.5) continue;
+        if (!rund && l < d * c && !(l > 0 && Math.abs(dx * uy - dy * ux) < e.r + l * Math.tan(st.kegel))) continue;
+        if (st.schild && e.shield > 0) { e.shield = Math.max(0, e.shield - st.schild * k); emit({ t: 'shield', enemy: e, left: Math.ceil(e.shield) }); }
+        const kalt = t.k.eisklang && e.slow > 0.05; treffer(t, e, dmg, 'energie', 1, false, 'schall'); stossen(e, st.stoss * (kalt ? 2 : 1) * k, k < 1);
+      }
+    }
+    // Mahlstrom: Klingen kreisen, ihr Kreis weitet und verengt sich (t.rest = Uhr). Ansicht rechnet mit derselben Formel.
+    TD.mahlRadius = (uhr, range) => range * (0.62 - 0.36 * Math.cos(uhr * 1.5));
+    function mahlStep(t, st) {
+      t.rest += DT; t.tPush -= DT; const n = enemies.length, R = TD.mahlRadius(t.rest, st.range), dmg = st.dmg * (1 + t.dmgBuff); t.target = null; let nah = false;
+      for (let i = 0; i < n && !nah; i++) nah = !enemies[i].dead && TD.dist2(enemies[i].x, enemies[i].y, t.x, t.y) < st.range * st.range;
+      if (!nah) return;
+      if (t.tPush <= 0) { t.tPush = st.stossTakt; for (const e of enemies) if (TD.dist2(e.x, e.y, t.x, t.y) < st.range * st.range) stossen(e, st.stoss); emit({ t: 'push', tower: t, x: t.x, y: t.y, r: st.range }); }
+      if (t.cd > 0) return; t.cd += 1 / st.rate; if (t.tFire <= 0) { t.tFire = 0.8; fireEvent(t, 'mahl'); }
+      for (let i = 0; i < n; i++) { const e = enemies[i], d = Math.hypot(e.x - t.x, e.y - t.y); if (!e.dead && Math.abs(d - R) < 0.5 + e.r) treffer(t, e, dmg, 'kinetik', 0.2, false, 'klinge'); }
     }
 
     function saege(t, a, dmg) { const s = shoot('saege', t, t.x + Math.cos(a) * 0.3, t.y + Math.sin(a) * 0.3, 0.3); s.vx = Math.cos(a) * 5.5; s.vy = Math.sin(a) * 5.5; s.dmg = dmg; s.life = 0.62; s.r = 0.2; s.funken = 0; }
@@ -1237,7 +1284,7 @@
       else if (id === 'schub') {
         for (const e of enemies) {
           const q = A.r + e.r * 0.5; if (e.dead || e.front || e.jump > 0 || TD.dist2(e.x, e.y, x, y) > q * q) continue;
-          e.push = Math.min(e.d, A.weit * (e.boss ? BOSS_PUSH : 1) * Math.pow(PUSH_FADE, e.pushN)); e.pushN++; e.pushPause = 1.5;
+          e.push = Math.max(Math.min(e.push, e.d), Math.min(e.d, A.weit * (e.boss ? BOSS_PUSH : 1) * Math.pow(PUSH_FADE, e.pushN))); e.pushN++; e.pushPause = 1.5;
         }
       } else if (id === 'kuppel') g.kuppel = A.time;
       else if (id === 'drohnen') wachen.push({ id: nextId++, x, y, r: A.r, t: A.time, next: 0.5, dmg: A.dmg * k, n: 0 });

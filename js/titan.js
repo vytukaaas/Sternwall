@@ -59,6 +59,14 @@
     B.bone('minen', 'basis', [0, 0.72, 0]); rundum(3, 0.4, (a, c, s) => { B.push(T(0.62 * c, 0, 0.62 * s, 0, -a, 0)); B.add(sphere(0.075, 12, 9), '#3B4152', null, LACK); rundum(4, 0, (b, d, e) => B.add(cyl(0.012, 0.05, 0, 6), GOLD, T(0.07 * d, 0, 0.07 * e, 0, -b, -H), ME)); B.licht(sphere(0.026, 8, 6), T(0, 0.07, 0), '#FF5A3C', 1); B.pop(); });
     return { y: 0.5, R: 0.6, muzzle: ['kugel', 0, 0, 0], h: 1.35, hocke: 0.04, anim(s, c, t) { s.b.ring1.rotation.set(H + 0.5 * sin(t * 0.6), 0, t * 0.8); s.b.ring2.rotation.set(t * 1.1, t * 0.4, 0); s.b.kugel.rotation.set(0.45, t * 2.2, 0.2); s.b.kugel.scale.setScalar(1 + 0.04 * sin(t * 5) - 0.45 * c.k); s.b.minen.rotation.y = -t * 0.6; s.b.minen.position.y = 0.72 + 0.05 * sin(t * 1.7); } };
   };
+  // Mahlstrom: zwei gegenläufige Sägekränze um eine Turbine, obenauf vier Schalltrichter
+  X.mahlstrom = B => {
+    const S = M.saegeblatt; sockel(B, '#D62F6B', '#451029', '#FF9CBC'); B.add(cyl(0.34, 0.2, 0.03, 26, 0.24), '#5C1838', T(0, 0.18, 0), LACK); B.licht(wulst(0.3, 0.018, 30), T(0, 0.28, 0), '#FF9CBC');
+    B.bone('kopf', 'basis', [0, 0.36, 0]); B.add(cyl(0.13, 0.62, 0.02, 18), EISEN, null, ME); for (const y of [0.1, 0.3]) B.licht(wulst(0.135, 0.014, 22), T(0, y, 0), '#DCFF62');
+    B.bone('ring1', 'basis', [0, 0.46, 0]); S(B, 0.52, 18, null, '#D62F6B', '#FF9CBC'); B.bone('ring2', 'basis', [0, 0.68, 0]); S(B, 0.4, 14, null, GOLD, '#DCFF62');
+    B.bone('krone', 'basis', [0, 0.92, 0]); rundum(4, PI / 4, a => { B.push(T(0, 0, 0, 0, -a, 0)); B.add(lathe([[0.05, 0], [0.08, 0.06], [0.16, 0.22, 'w'], [0.165, 0.24], [0.145, 0.235], [0.05, 0.08], [0, 0.08]], 22), '#8FCB1B', laengsX(0.06, 0, 0), LACK); B.add(wulst(0.158, 0.014, 24), GOLD, T(0.3, 0, 0, 0, 0, H), ME); B.licht(reif(0.09, 0.012, 20), T(0.19, 0, 0, 0, 0, H), '#DCFF62'); B.pop(); }); B.add(sphere(0.13, 16, 10), '#26380F', null, LACK); B.licht(sphere(0.07, 14, 9), T(0, 0.13, 0), '#F0FFC0', 1);
+    return { y: 0.36, R: 0.6, muzzle: ['krone', 0, 0.1, 0], h: 1.25, hocke: 0.03, anim(s, c, t) { s.b.ring1.rotation.y = -t * 7; s.b.ring2.rotation.y = t * 9; s.b.krone.rotation.y = t * 0.8; s.b.krone.position.y = 0.94 + 0.03 * sin(t * 2.2); s.b.krone.scale.setScalar(1 + 0.25 * c.k); } };
+  };
   // Mutterschiff: ein kleiner Träger schwebt über seinem Dock, Landedeck obenauf, Drohnen in den Schächten
   X.mutterschiff = B => {
     sockel(B, WEISS, '#1F4A3A', '#8FFFB4'); B.add(cyl(0.2, 0.2, 0.03, 20, 0.12), '#23443A', T(0, 0.18, 0), LACK); B.licht(cyl(0.11, 0.02, 0, 18), T(0, 0.385, 0), '#8FFFB4', 1);

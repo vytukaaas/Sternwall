@@ -8,7 +8,7 @@
 
   /* ---------- Bossjagd ---------- */
   TD.JAGD_BOSSE = 8; TD.JAGD_POKALE = [4, 6, 8];
-  TD.JAGD_ZAEH = { aurora: 2.2, glut: 1.32, eis: 1.2, smaragd: 1.85, station: 1.38, wrack: 1.66 }; // tools/bot.js jagd
+  TD.JAGD_ZAEH = { aurora: 2.66, glut: 1.45, eis: 1.66, smaragd: 2.2, station: 1.59, wrack: 1.74, meer: 1.32, nest: 1.52 }; // tools/bot.js jagd
   TD.JAGD_AB = {}; for (const s of TD.SECTOR_ORDER) TD.JAGD_AB[s] = TD.LEVEL.reduce((a, q, i) => q.sektor === s ? i + 1 : a, 0); // öffnet sich mit dem letzten Level der Welt
   TD.jagdOpts = function (sektor, seed) {
     const S = TD.SECTORS[sektor], E = TD.endlosOpts(sektor, seed), B = ['koloss', 'leviathan', 'koenigin'], i0 = B.indexOf(S.boss), zwei = E.map.paths.length > 1, pool = Object.keys(S.pool).filter(t => t !== 'laeufer' && t !== 'drohne' && TD.ENEMIES[t].w < 5);
@@ -29,10 +29,10 @@
   const e = (name, text, ab, wert, namen) => ({ name, text: i => text.replace('#', namen ? namen[i] : ab[i].toLocaleString('de-DE')), ab, wert });
   TD.ERFOLGE = {
     besiegt: e('Verteidiger', '# Gegner besiegt', [300, 3000, 15000], p => p.zahl.besiegt),
-    sterne: e('Sternensammler', '# Sterne gesammelt', [12, 40, 90], p => M.sterne(p)),
-    heil: e('Unversehrt', '# Level mit drei Sternen', [3, 12, 24], p => Object.values(p.level).reduce((s, l) => s + l.filter(n => n === 3).length, 0)),
+    sterne: e('Sternensammler', '# Sterne gesammelt', [12, 50, 120], p => M.sterne(p)),
+    heil: e('Unversehrt', '# Level mit drei Sternen', [3, 14, 32], p => Object.values(p.level).reduce((s, l) => s + l.filter(n => n === 3).length, 0)),
     bosse: e('Bossjäger', '# Bosse zerstört', [3, 25, 100], p => p.zahl.bosse),
-    pokale: e('Trophäenwand', '# Pokale aus der Bossjagd', [2, 8, 18], p => TD.SECTOR_ORDER.reduce((s, k) => s + M.pokale(p, k), 0)),
+    pokale: e('Trophäenwand', '# Pokale aus der Bossjagd', [2, 9, 24], p => TD.SECTOR_ORDER.reduce((s, k) => s + M.pokale(p, k), 0)),
     endlos: e('Ausdauer', 'Welle # im Endlos', [10, 20, 30], p => TD.SECTOR_ORDER.reduce((s, k) => Math.max(s, p.endlos[k] ? p.endlos[k].welle : 0), 0)),
     kette: e('Netzbauer', 'Kette aus # Türmen', [4, 7, 10], p => p.zahl.kette),
     titanen: e('Titanenschmied', 'Titanen gebaut: #', [1, 12, 50], p => p.zahl.titanen),

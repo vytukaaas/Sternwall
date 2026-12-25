@@ -97,10 +97,26 @@
       lv: [{ cost: 100, dmg: 15, rate: 0.23, range: 2.5, sog: 0.9, dauer: 1.8 }, { cost: 130, dmg: 26, rate: 0.25, range: 2.7, sog: 1.0, dauer: 2.0 }],
       a: { name: 'Ereignishorizont', desc: 'Größer, stärker und länger.', lv: [{ cost: 260, dmg: 42, rate: 0.26, range: 2.9, sog: 1.2, dauer: 2.4 }, { cost: 360, dmg: 60, rate: 0.26, range: 3.1, sog: 1.45, dauer: 2.8 }] },
       b: { name: 'Implosion', desc: 'Am Ende stürzt alles in sich zusammen und explodiert.', lv: [{ cost: 260, dmg: 30, rate: 0.26, range: 2.8, sog: 1.0, dauer: 1.8, knall: 130 }, { cost: 360, dmg: 42, rate: 0.27, range: 2.9, sog: 1.1, dauer: 1.8, knall: 250 }] }
+    },
+    // Die Scheibe fliegt bis zur Reichweite und zurück; dmg je Treffer (alle 0,08 s), dauer = Treffer je Wurf und Ziel (nur für die Schadensanzeige), steht = Sekunden am Wendepunkt
+    klinge: {
+      name: 'Klingenwerfer', short: 'Schneidet durch die Reihe', air: false, type: 'kinetik', gut: ['schwarm', 'schild'], schwach: ['panzer'],
+      desc: 'Wirft eine Sägescheibe, die hin und zurück durch alles hindurchschneidet. Nur am Boden.',
+      lv: [{ cost: 90, dmg: 11, rate: 0.52, range: 2.4, dauer: 4 }, { cost: 115, dmg: 21, rate: 0.55, range: 2.55, dauer: 4 }],
+      a: { name: 'Klingenfächer', desc: 'Wirft mehrere Scheiben im Fächer.', lv: [{ cost: 235, dmg: 26, rate: 0.58, range: 2.7, dauer: 4, multi: 2 }, { cost: 325, dmg: 35, rate: 0.62, range: 2.9, dauer: 4, multi: 3 }] },
+      b: { name: 'Kreissäge', desc: 'Eine große Scheibe bleibt am Wendepunkt stehen und sägt weiter.', lv: [{ cost: 235, dmg: 24, rate: 0.36, range: 2.7, dauer: 7, steht: 0.9, breit: 0.16 }, { cost: 325, dmg: 36, rate: 0.36, range: 2.85, dauer: 9, steht: 1.3, breit: 0.24 }] }
+    },
+    // stoss = Felder Rückstoß je Welle, kegel = halber Öffnungswinkel, schild = Schildpunkte je Welle
+    schall: {
+      name: 'Schallwerfer', short: 'Drückt Gegner zurück', air: true, type: 'energie', gut: ['tarn', 'schnell'], schwach: ['boss'],
+      desc: 'Seine Druckwelle trifft alles davor und schiebt es die Bahn zurück.',
+      lv: [{ cost: 95, dmg: 27, rate: 0.5, range: 1.95, kegel: 0.6, stoss: 0.45 }, { cost: 120, dmg: 50, rate: 0.53, range: 2.1, kegel: 0.64, stoss: 0.55 }],
+      a: { name: 'Donnerhall', desc: 'Die Welle läuft in alle Richtungen und kann lähmen.', lv: [{ cost: 245, dmg: 58, rate: 0.5, range: 2.1, kegel: 3.2, stoss: 0.6, stun: 0.15 }, { cost: 340, dmg: 88, rate: 0.52, range: 2.3, kegel: 3.2, stoss: 0.75, stun: 0.25 }] },
+      b: { name: 'Resonanz', desc: 'Lässt Schilde zerspringen und Panzer reißen.', lv: [{ cost: 245, dmg: 82, rate: 0.56, range: 2.35, kegel: 0.62, stoss: 0.5, schild: 4, shred: 0.1 }, { cost: 340, dmg: 140, rate: 0.6, range: 2.6, kegel: 0.68, stoss: 0.6, schild: 8, shred: 0.18 }] }
     }
   };
   // Kurze Namen für die Karten im Kampf
-  for (const [k, n] of Object.entries({ puls: 'Puls', moerser: 'Mörser', anker: 'Kryo', nova: 'Nova', laser: 'Laser', rakete: 'Torpedo', tesla: 'Tesla', relais: 'Relais', brenner: 'Brenner', hangar: 'Drohnen', miner: 'Minen', gravi: 'Gravi' })) TD.TOWERS[k].mini = n;
+  for (const [k, n] of Object.entries({ puls: 'Puls', moerser: 'Mörser', anker: 'Kryo', nova: 'Nova', laser: 'Laser', rakete: 'Torpedo', tesla: 'Tesla', relais: 'Relais', brenner: 'Brenner', hangar: 'Drohnen', miner: 'Minen', gravi: 'Gravi', klinge: 'Klinge', schall: 'Schall' })) TD.TOWERS[k].mini = n;
   TD.MAX_LVL = 4;
   TD.STAND = 8; // Fassung des Zwischenstands im Kampf; erhöhen, wenn alte Stände nicht mehr passen
 
@@ -119,7 +135,11 @@
     dampf: { a: 'anker', b: 'brenner', name: 'Dampfschlag', desc: 'Flammen treffen Unterkühlte viel härter.', farbe: '#FFD9C2' },
     kollaps: { a: 'gravi', b: 'moerser', name: 'Kollaps', desc: 'Der Mörser trifft Gegner im Loch des Gravitationswerfers viel härter.', farbe: '#B08CFF' },
     elektromine: { a: 'miner', b: 'tesla', name: 'Elektromine', desc: 'Jede Mine schickt einen Blitz durch die Umstehenden.', farbe: '#8FD0FF' },
-    geschwader: { a: 'hangar', b: 'relais', name: 'Geschwader', desc: 'Eine Drohne mehr, und alle schießen schneller.', farbe: '#A8FFB0' }
+    geschwader: { a: 'hangar', b: 'relais', name: 'Geschwader', desc: 'Eine Drohne mehr, und alle schießen schneller.', farbe: '#A8FFB0' },
+    glutklinge: { a: 'klinge', b: 'brenner', name: 'Glutklinge', desc: 'Glühende Scheiben setzen alles in Brand, was sie schneiden.', farbe: '#FF7A3C' },
+    schwungrad: { a: 'klinge', b: 'nova', name: 'Schwungrad', desc: 'Zurückgekehrte Scheiben fliegen sofort noch einmal los.', farbe: '#FFD84F' },
+    eisklang: { a: 'schall', b: 'anker', name: 'Eisklang', desc: 'Schallwellen treffen Unterkühlte härter und werfen sie doppelt so weit zurück.', farbe: '#9FF0FF' },
+    echo: { a: 'schall', b: 'relais', name: 'Echo', desc: 'Jede Schallwelle kommt halb so stark ein zweites Mal.', farbe: '#7DF5C8' }
   };
   TD.STROM = { name: 'Stromkette', desc: 'Je länger die Kette, desto stärker jeder Turm darin.', farbe: '#7FE9FF' };
   TD.COMBO_ORDER = Object.keys(TD.COMBOS);
@@ -150,14 +170,17 @@
       lv: [{ cost: 0, werk: 'schlund', dmg: 120, rate: 0.2, range: 4.6, sog: 1.9, dauer: 2.8, knall: 800 }] },
     mutterschiff: { a: 'hangar', b: 'relais', titan: true, name: 'Mutterschiff', short: 'Acht Kampfdrohnen', air: true, type: 'kinetik', gut: ['flieger', 'heiler', 'stoerer'], farbe: '#6BFFB0',
       desc: 'Acht schwere Drohnen jagen übers Feld. Alle Türme im Umkreis schießen schneller und härter.',
-      lv: [{ cost: 0, werk: 'flotte', dmg: 84, rate: 1.1, range: 4.2, drohnen: 8, splash: 0.45, haste: 0.3, dmgBuff: 0.18 }] }
+      lv: [{ cost: 0, werk: 'flotte', dmg: 84, rate: 1.1, range: 4.2, drohnen: 8, splash: 0.45, haste: 0.3, dmgBuff: 0.18 }] },
+    mahlstrom: { a: 'klinge', b: 'schall', titan: true, name: 'Mahlstrom', short: 'Kreisende Riesenklingen', air: true, type: 'kinetik', gut: ['schwarm', 'schild'], farbe: '#FF8FB0',
+      desc: 'Sechs Riesenklingen kreisen übers Feld. Alle paar Sekunden wirft er alles im Umkreis zurück.',
+      lv: [{ cost: 0, werk: 'mahl', dmg: 62, rate: 6, range: 3.1, stoss: 1.4, stossTakt: 4.5 }] }
   };
   TD.TITAN_ORDER = Object.keys(TD.TITANEN);
   TD.titanVon = (k, l) => TD.TITAN_ORDER.find(id => { const c = TD.TITANEN[id]; return (c.a === k && c.b === l) || (c.a === l && c.b === k); }) || null;
   TD.turm = kind => TD.TOWERS[kind] || TD.TITANEN[kind]; // Turm oder Titan
 
-  TD.TOWER_ORDER = ['puls', 'moerser', 'anker', 'tesla', 'laser', 'rakete', 'nova', 'brenner', 'hangar', 'miner', 'relais', 'gravi'];
-  TD.DECK_SIZE = 12; // alles, was freigeschaltet ist, kommt mit in den Kampf
+  TD.TOWER_ORDER = ['puls', 'moerser', 'anker', 'tesla', 'laser', 'rakete', 'nova', 'brenner', 'hangar', 'miner', 'relais', 'gravi', 'klinge', 'schall'];
+  TD.DECK_SIZE = 14; // alles, was freigeschaltet ist, kommt mit in den Kampf
   TD.TOWERS_START = ['puls', 'moerser', 'anker', 'tesla', 'laser', 'rakete']; // der Rest kommt mit den Leveln (level.js: frei)
 
   TD.TARGETS = [
@@ -193,7 +216,7 @@
   TD.ENEMY_ORDER = ['drohne', 'laeufer', 'brecher', 'gleiter', 'waechter', 'spalter', 'springer', 'mechaniker', 'phantom', 'stoerer', 'bomber', 'traeger', 'koloss', 'leviathan', 'koenigin'];
   TD.TAGS = {
     schwarm: { name: 'Schwarm', tipp: 'Flächenschaden hilft' }, panzer: { name: 'Panzer', tipp: 'Kleine Treffer prallen ab' },
-    schild: { name: 'Schilde', tipp: 'Schnellfeuer hilft' }, flieger: { name: 'Flieger', tipp: 'Mörser, Nova und Minen verfehlen' },
+    schild: { name: 'Schilde', tipp: 'Schnellfeuer hilft' }, flieger: { name: 'Flieger', tipp: 'Mörser, Nova, Minen und Klingen verfehlen' },
     tarn: { name: 'Tarnung', tipp: 'Nur Energie trifft' }, schnell: { name: 'Sprung', tipp: 'Bremsen und lähmen' },
     heiler: { name: 'Reparatur', tipp: 'Zuerst ausschalten' }, stoerer: { name: 'Störsender', tipp: 'Früh abfangen' }, boss: { name: 'Boss', tipp: 'Viel Schaden auf ein Ziel' }
   };
@@ -237,9 +260,17 @@
     wrack: {
       name: 'Wrackfeld', ort: 'wrack', order: 6, hp: 0.93, boss: 'koenigin', farbe: { a: '#B79BFF', b: '#7CE0FF', f: '#FF7A2E', r: '#0B0716', n1: '#3B2378', n2: '#14506B' },
       pool: { drohne: 1, laeufer: 1, spalter: 1, bomber: 1, brecher: 1, phantom: 1, stoerer: 2, springer: 2, traeger: 2, mechaniker: 2 }
+    },
+    meer: {
+      name: 'Korallenmeer', ort: 'meer', order: 7, hp: 1, boss: 'leviathan', farbe: { a: '#5CF5E4', b: '#FFD0A0', f: '#FF4F6E', r: '#04161F', n1: '#0B6478', n2: '#234A9E' },
+      pool: { drohne: 1, laeufer: 1, gleiter: 1, springer: 1, spalter: 1, waechter: 2, bomber: 2, traeger: 2, stoerer: 2, mechaniker: 2, phantom: 3 }
+    },
+    nest: {
+      name: 'Schwarmnest', ort: 'nest', order: 8, hp: 1, boss: 'koenigin', farbe: { a: '#C8FF5A', b: '#D08CFF', f: '#FF3F66', r: '#0E0614', n1: '#4A1660', n2: '#2C5A1A' },
+      pool: { drohne: 1, laeufer: 1, spalter: 1, traeger: 1, phantom: 1, brecher: 1, bomber: 2, waechter: 2, stoerer: 2, springer: 2, mechaniker: 2 }
     }
   };
-  TD.SECTOR_ORDER = ['aurora', 'glut', 'eis', 'smaragd', 'station', 'wrack'];
+  TD.SECTOR_ORDER = ['aurora', 'glut', 'eis', 'smaragd', 'station', 'wrack', 'meer', 'nest'];
 
   /* ---------- Allgemeine Werte ---------- */
   TD.RULES = {
@@ -290,7 +321,7 @@
   /* ---------- Himmelsereignisse: in der Planpause angekündigt ---------- */
   TD.HIMMEL = {
     meteor: { name: 'Meteoritenschauer', gut: 'Einschläge treffen Gegner hart', schlecht: 'Getroffene Türme fallen kurz aus', kurz: 'Kreise zeigen, wo es einschlägt.', farbe: '#FF9A4A', time: 15, takt: 1.15, warn: 1.7, r: 0.95, dmg: 70, stun: 2.4 },
-    sonne: { name: 'Sonnensturm', gut: 'Tesla, Laser und Gravi feuern 40\u00A0% schneller, Schilde brechen', schlecht: 'Superkräfte laden halb so schnell', kurz: 'Tesla, Laser und Gravi sind jetzt stärker.', farbe: '#FFD166', time: 22, tempo: 1.4, schild: 1.3, laden: 0.5 },
+    sonne: { name: 'Sonnensturm', gut: 'Tesla, Laser, Gravi und Schall feuern 40\u00A0% schneller, Schilde brechen', schlecht: 'Superkräfte laden halb so schnell', kurz: 'Tesla, Laser, Gravi und Schall sind jetzt stärker.', farbe: '#FFD166', time: 22, tempo: 1.4, schild: 1.3, laden: 0.5 },
     finsternis: { name: 'Finsternis', gut: 'Gegner bringen 60\u00A0% mehr Energie', schlecht: 'Türme sehen 15\u00A0% weniger weit', kurz: 'Mehr Energie, aber weniger Sicht.', farbe: '#9A8CFF', time: 24, gold: 0.6, sicht: 0.85 }
   };
   TD.HIMMEL_ORDER = Object.keys(TD.HIMMEL);

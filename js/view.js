@@ -239,7 +239,7 @@
         c = mix(c, dot(c, vec3(.3, .6, .1)) * vec3(.55, .85, 1.35), kalt * .55);
         vec2 e = vUv * 2. - 1.; float v = dot(e * vec2(.62, .72), e * vec2(.62, .72));
         c *= 1. - .5 * v * v; c = mix(c, vec3(.95, .1, .12), smoothstep(.35, 1.1, v) * rot * .75) + hell;
-        if (tor.w > 0.) { vec2 m = (vUv - .5) * vec2(1., 1.5); float r = length(m), st = .5 + .5 * sin(atan(m.y, m.x) * 23. + sin(atan(m.y, m.x) * 7.) * 3.); vec3 l = mix(mix(tor.rgb, vec3(1.), .75), tor.rgb * vec3(.92, .72, .55), smoothstep(.05, .62, r)); l = mix(l, tor.rgb * tor.rgb * .34, smoothstep(.45, 1.05, r)) + tor.rgb * .1 * st * smoothstep(.1, .5, r); c = mix(c, l, clamp(tor.w * 2.1 - r * 1.3 * (1. - tor.w), 0., 1.)); }
+        if (tor.w > 0.) { vec2 m = (vUv - .5) * vec2(1., 1.5); float r = length(m), st = .5 + .5 * sin(atan(m.y, m.x) * 23. + sin(atan(m.y, m.x) * 7.) * 3.); vec3 l = mix(mix(tor.rgb, vec3(1.), .75), tor.rgb * vec3(.92, .72, .55), smoothstep(.05, .62, r)); l = mix(l, tor.rgb * tor.rgb * .34, smoothstep(.45, 1.05, r)) + tor.rgb * .1 * st * smoothstep(.1, .5, r); l = mix(tor.rgb, l, step(.1, tor.g)); /* dunkel = schlichte Blende */ c = mix(c, l, clamp(tor.w * 2.1 - r * 1.3 * (1. - tor.w), 0., 1.)); }
         c += (fract(sin(dot(gl_FragCoord.xy + z, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 160.;
         gl_FragColor = vec4(c, 1.);
       }`);
@@ -291,9 +291,9 @@
     if (document.fonts && document.fonts.load) document.fonts.load('700 64px "Chakra Petch"', '0123456789k').then(() => bild.neuMalen(), () => 0);
     // Hintergrund: Bild füllt immer die ganze Fläche und wandert beim Schieben leicht mit
     const raumMat = new T.ShaderMaterial({
-      depthTest: false, depthWrite: false, blending: T.NoBlending, uniforms: { b: { value: null }, k: { value: new T.Vector4(1, 1, 0, 0) }, hell: { value: 1 } },
+      depthTest: false, depthWrite: false, blending: T.NoBlending, uniforms: { b: { value: null }, b2: { value: null }, m: { value: 0 }, k: { value: new T.Vector4(1, 1, 0, 0) }, hell: { value: 1 } },
       vertexShader: 'uniform vec4 k; varying vec2 vUv; void main() { vUv = (uv - .5) * k.xy + .5 + k.zw; gl_Position = vec4(position.xy, 1., 1.); }',
-      fragmentShader: 'uniform sampler2D b; uniform float hell; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(b, vUv).rgb * hell, 1.); }'
+      fragmentShader: 'uniform sampler2D b, b2; uniform float hell, m; varying vec2 vUv; void main() { vec3 c = texture2D(b, vUv).rgb; if (m > 0.) c = mix(c, texture2D(b2, vUv).rgb, m); gl_FragColor = vec4(c * hell, 1.); }'
     });
     const raum = new T.Mesh(new T.PlaneGeometry(2, 2), raumMat); raum.frustumCulled = false; raum.renderOrder = -10; scene.add(raum);
 
@@ -696,6 +696,7 @@
           if (s.kind === 'plasma') bild.setz('platzer', X, Y, Z, g * 1.9, g * 1.9, w, f[0], f[1], f[2], 0.8, 1, 0); // brodelnde Hülle
           if (dt > 0) neu('funke', X, Y, Z, lk ? 0.42 : 0.28, g * 0.8, 0.03, f, 0.7, 1); if (lk) schweif(lk, X, Y, Z, nx, ny, nz, g * 0.4, dt);
         } else if (s.kind === 'loch') { const g = 0.34 + 0.04 * Math.sin(uhr * 21); bild.setz('schein', X, Y, Z, g * 3.4, g * 3.4, 0, GRAVI[0], GRAVI[1], GRAVI[2], 0.9, 1, 0); bild.setz('schatten', X, Y, Z, g * 1.5, g * 1.5, 0, 0, 0, 0.02, 1, 0, 0); bild.setz('welle', X, Y, Z, g * 1.15, g * 1.15, 0, 0.95, 0.8, 1, 1, 1, 0); bild.setz('wirbel', X, Y, Z, g * 2.6, g * 2.6, uhr * 12, GRAVI[0], GRAVI[1], GRAVI[2], 0.9, 1, 1); strahlen.setz(X - nx * 0.8, Y - ny * 0.8, Z - nz * 0.8, X, Y, Z, 0.01, 0.14, GRAVI[0], GRAVI[1], GRAVI[2], 1.1, 6, 0.6); if (dt > 0) neu('funke', X, Y, Z, 0.4, 0.2, 0.02, '#D9B0FF', 0.9, 1);
+        } else if (s.kind === 'klinge') { klingeSetzen(X, 0.27, Z, s.r * 1.12, s.id, s.stats && s.stats.steht && s.speed === 0 ? 1.5 : 1, s.tower && s.tower.k.glutklinge); if (s.speed > 0.5) strahlen.setz(X - nx * 0.75, 0.27, Z - nz * 0.75, X, 0.27, Z, 0.02, s.r * 0.95, KLINGF[0], KLINGF[1], KLINGF[2], 0.65, 5, 0.5); else if (dt > 0 && Math.random() < 0.5) funken(X, 0.27, Z, 1, 3, '#FFD9A0', 0.09);
         } else if (s.kind === 'saege') { const w = zeit * 22; bild.setz('platzer', X, 0.24, Z, 0.62, 0.62, w, 1, 0.9, 0.5, 1, 0.8, 1); bild.setz('reif', X, 0.25, Z, 0.4, 0.4, 0, 1, 1, 0.9, 1, 1, 1); strahlen.setz(X - nx * 0.7, 0.24, Z - nz * 0.7, X, 0.24, Z, 0.02, 0.16, 1, 0.8, 0.35, 0.9, 6, 0.8);
         } else {
           const m = schussMesh(s.kind); if (m.count >= 60) continue; const g = s.kind === 'brecher'; tmpQ.setFromUnitVectors(VORN, tmpV2.set(nx, ny, nz)); tmpM.compose(tmpV.set(X, Y, Z), tmpQ, tmpS.set(1, 1, 1)).toArray(m.instanceMatrix.array, m.count++ * 16);
@@ -703,7 +704,25 @@
           if (dt > 0) { const q = qualm(x, y, z, zuf(0.3, 0.6), 0.12, g ? 0.5 : 0.34, lk ? lk.h : '#FF9A5C', 0.35); q.vy = 0.1; const f = neu('funke', x, y, z, 0.3, 0.16, 0.02, lk ? lk.k : '#FFE0A0', 1, 1); f.vx = -nx * 1.5 + zuf(-0.5, 0.5); f.vy = zuf(-0.4, 0.4); f.vz = -nz * 1.5 + zuf(-0.5, 0.5); }
         }
       }
+      if (game) for (const t of game.towers) if (t.stats.werk === 'mahl' && !t.stun && t.rest) { // Mahlstrom: sechs Riesenklingen auf dem atmenden Kreis
+        const R = TD.mahlRadius(t.rest, t.stats.range), X = wx(t.x), Z = wz(t.y), w = t.rest * 3.4; bild.setz('wirbel', X, 0.05, Z, R * 2.3, R * 2.3, -w, KLINGF[0], KLINGF[1], KLINGF[2], 0.55, 1, 1); bild.setz('welle', X, 0.06, Z, R * 2, R * 2, 0, 1, 0.7, 0.82, 0.5, 1, 1);
+        for (let i = 0; i < 6; i++) { const a = w + i * TAU / 6, x = X + Math.cos(a) * R, z = Z + Math.sin(a) * R, y = 0.32 + 0.1 * Math.sin(w + i * 2); klingeSetzen(x, y, z, 0.4, i, 1.3); const b = a - 0.42, m = a - 0.2; strahlen.setz(X + Math.cos(b) * R, y, Z + Math.sin(b) * R, X + Math.cos(m) * R, y, Z + Math.sin(m) * R, 0.01, 0.16, KLINGF[0], KLINGF[1], KLINGF[2], 0.9, 5, 0.5); strahlen.setz(X + Math.cos(m) * R, y, Z + Math.sin(m) * R, x, y, z, 0.16, 0.3, KLINGF[0], KLINGF[1], KLINGF[2], 0.9, 5, 0.5); if (dt > 0 && Math.random() < 0.12) funken(x, y, z, 1, 3, '#FFD9A0', 0.09); }
+      }
+      schallBild(dt);
       for (const k in schussArt) { const m = schussArt[k]; m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; }
+    }
+    const KLINGF = F('#FF9CBC'), SCHALLF = F('#DCFF62'), klingeE = new T.Euler(), schallDa = [];
+    function klingeSetzen(x, y, z, r, id, hell, glut) {
+      const m = schussMesh('klinge'), f = glut ? GLUT : KLINGF; bild.setz('schein', x, y, z, r * 3 * hell, r * 3 * hell, 0, f[0], f[1], f[2], glut ? 0.9 : 0.5, 1, 0); bild.setz('schatten', x, 0.014, z, r * 2, r * 2, 0, 0, 0, 0.02, 0.35, 0, 1); if (m.count >= 60) return;
+      tmpM.compose(tmpV.set(x, y, z), tmpQ.setFromEuler(klingeE.set(0.1 * Math.sin(uhr * 7 + id), -uhr * 26 - id, 0)), tmpS.set(r, r, r)).toArray(m.instanceMatrix.array, m.count++ * 16);
+    }
+    /* Schallwellen: drei Bögen laufen im Kegel nach vorn und verblassen; k = Stärke (das Echo ist schwächer) */
+    function schallBild(dt) {
+      for (let i = schallDa.length - 1; i >= 0; i--) {
+        const q = schallDa[i]; if ((q.t += dt) > 0.7) { schallDa.splice(i, 1); continue; }
+        for (let j = 0; j < (q.kegel > 3 ? 1 : 3); j++) { const u = q.t / 0.42 - j * 0.19; if (u <= 0 || u >= 1) continue; const R = 0.3 + (q.r - 0.3) * u, n = q.kegel > 3 ? 24 : 9, a = (1 - u * u * u) * q.k * (1 - 0.22 * j), y = lerp(q.y, 0.32, Math.min(1, u * 1.6)), b = 0.07 + 0.09 * u; if (!j) bild.setz('schein', q.x + Math.cos(q.a) * R * 0.8, 0.04, q.z + Math.sin(q.a) * R * 0.8, q.r * 1.3, q.r * 1.3, 0, SCHALLF[0], SCHALLF[1], SCHALLF[2], 0.75 * a, 1, 1); let x0 = 0, z0 = 0;
+          for (let s = 0; s <= n; s++) { const w = q.a + (s / n * 2 - 1) * q.kegel, x = q.x + Math.cos(w) * R, z = q.z + Math.sin(w) * R; if (s) strahlen.setz(x0, y, z0, x, y, z, b, b, SCHALLF[0], SCHALLF[1], SCHALLF[2], 2.6 * a, 3, 0.6); x0 = x; z0 = z; } }
+      }
     }
     const EISF = [0.55, 0.88, 1], GLUT = [1, 0.5, 0.12], ROHR = [1, 0.6, 0.25];
     function schweif(lk, x, y, z, nx, ny, nz, b, dt) { // Beiwerk der Seltenheit hinter dem Geschoss
@@ -880,7 +899,9 @@
         const f = F(TD.COMBOS[e.id].farbe); let n = 0; for (const l of game.links) if (l.id === e.id && (l.a === e.tower || l.b === e.tower) && pulse.length < 24) { pulse.push({ von: l.a === e.tower ? l.b : l.a, nach: e.tower, t: 0, f }); n++; }
         const t = tuerme.get(e.tower.id); if (n && t && t.m) { const A = muendungVon(t.m.root); blitzen(A.x, A.y, A.z, 0.2, 1.1, f, 0.9).warte = 0.1; }
         if (e.x == null) return; const x = wx(e.x), z = wz(e.y), y = e.h || 0.3; if (++treffer > 16) return;
-        if (e.id === 'splittereis') { for (let i = 0; i < 6; i++) brocken(x, y + 0.2, z, 0.14, F('#DDF6FF'), zuf(0.4, 0.8), zuf(1, 2.6), zuf(1.4, 3)); ringWelle(x, 0.05, z, 0.1, 0.9, 0.35, f, 1); }
+        if (e.id === 'glutklinge') { funken(x, y + 0.2, z, 3, 2.6, '#FFA040', 0.1); neu('flamme', x, y + 0.25, z, 0.3, 0.35, 0.1, '#FF7A2E', 0.9, 1).vy = 0.7; }
+        else if (e.id === 'eisklang') { ringWelle(x, y + 0.1, z, 0.1, 0.7, 0.28, f, 1); for (let i = 0; i < 3; i++) brocken(x, y + 0.2, z, 0.1, F('#DDF6FF'), zuf(0.3, 0.6), zuf(1, 2.2), zuf(1, 2.4)); }
+        else if (e.id === 'splittereis') { for (let i = 0; i < 6; i++) brocken(x, y + 0.2, z, 0.14, F('#DDF6FF'), zuf(0.4, 0.8), zuf(1, 2.6), zuf(1.4, 3)); ringWelle(x, 0.05, z, 0.1, 0.9, 0.35, f, 1); }
         else if (e.id === 'funken' || e.id === 'plasmasturm') { neu('platzer', x, y + 0.2, z, 0.2, 0.3, 1.2, f, 1, 1).dreh = Math.random() * TAU; leuchten(x, y + 0.4, z, 1.8, f, 0.9, 0.2); funken(x, y + 0.2, z, 6, 3.6, f, 0.1); }
         else if (e.id === 'dampf') { for (let i = 0; i < 4; i++) { const p = qualm(x + zuf(-0.2, 0.2), y + 0.2, z, zuf(0.5, 0.9), 0.2, 0.7, '#F2FAFF', 0.55); p.vy = zuf(0.8, 1.5); } blitzen(x, y + 0.2, z, 0.16, 0.9, f, 0.9); }
         else if (e.id === 'kollaps') { neu('platzer', x, y + 0.2, z, 0.24, 1.5, 0.2, f, 1, 1); ringWelle(x, 0.06, z, 0.9, 0.1, 0.3, f, 1); funken(x, y + 0.2, z, 7, 3.4, f, 0.11); }
@@ -905,7 +926,7 @@
       fire(e) {
         const q = tuerme.get(e.tower.id); if (!q || !q.m) return; const R = q.m.root; R.userData.kick = 1; if (e.kind === 'flamme') return;
         if (e.kind === 'mine') { const A = muendungVon(R); for (let i = 0; i < 3; i++) { const p = qualm(A.x, A.y, A.z, zuf(0.3, 0.6), 0.1, 0.34, '#B9B4AC', 0.4); p.vx = zuf(-0.5, 0.5); p.vz = zuf(-0.5, 0.5); p.vy = 0.5; } blitzen(A.x, A.y, A.z, 0.1, 0.5, '#FFC46B', 0.8); return; }
-        if (e.kind === 'loch') { const A = muendungVon(R); blitzen(A.x, A.y, A.z, 0.22, 1.5, '#C27BFF', 1); ringWelle(A.x, A.y, A.z, 0.1, 0.7, 0.26, '#E6C8FF', 0.9); funken(A.x, A.y, A.z, 6, 2.6, '#D9B0FF', 0.1); return; } if (e.kind === 'nova') { q.wirbel = 1; return; } if (e.kind === 'laser') return; if (e.kind === 'krone') { const A = muendungVon(R); blitzen(A.x, A.y, A.z, 0.14, 1.3, '#C79BFF', 1); return; }
+        if (e.kind === 'loch') { const A = muendungVon(R); blitzen(A.x, A.y, A.z, 0.22, 1.5, '#C27BFF', 1); ringWelle(A.x, A.y, A.z, 0.1, 0.7, 0.26, '#E6C8FF', 0.9); funken(A.x, A.y, A.z, 6, 2.6, '#D9B0FF', 0.1); return; } if (e.kind === 'nova') { q.wirbel = 1; return; } if (e.kind === 'mahl' || e.kind === 'schall') return; if (e.kind === 'klinge') { const A = muendungVon(R); blitzen(A.x, A.y, A.z, 0.12, 0.7, '#FFC4D6', 0.9); funken(A.x, A.y, A.z, 6, 3.4, '#FFD9A0', 0.1); return; } if (e.kind === 'laser') return; if (e.kind === 'krone') { const A = muendungVon(R); blitzen(A.x, A.y, A.z, 0.14, 1.3, '#C79BFF', 1); return; }
         const A = muendungVon(R), x = A.x, y = A.y, z = A.z, lk = lookVon(e.tower), ax = Math.cos(e.a), az = Math.sin(e.a);
         if (e.kind !== 'puls') leuchten(x + ax * 0.2, y + 0.1, z + az * 0.2, 1.7, lk ? lk.f : e.kind === 'blitz' ? '#8FD0FF' : e.kind === 'komet' ? '#9BE4FF' : '#FFA544', 0.8, 0.14);
         if (e.kind !== 'blitz') { const g = e.kind === 'puls' ? 0.5 : 0.95, p = neu('strich', x + ax * g * 0.45, y, z + az * g * 0.45, 0.08, g, g * 1.3, lk ? lk.k : e.kind === 'puls' ? '#E6FBFF' : '#FFE3B0', 1, 1); p.vx = ax * 0.01; p.vz = az * 0.01; p.zug = 0.01; if (lk && lk.n > 2) { const o = neu('reif', x, y, z, 0.22, 0.12, 0.7, lk.f, 1, 1); o.vx = ax; o.vz = az; } } // Mündungsfeuer in Schussrichtung
@@ -914,13 +935,19 @@
         else if (e.kind === 'blitz') { blitzen(x, y, z, 0.16, 0.9, lk ? lk.h : '#8FD0FF', 1); }
         else { blitzen(x, y, z, 0.25, 1.1, '#FF9A5C', 1); for (let i = 0; i < 7; i++) { const p = qualm(x, y - 0.1, z, zuf(0.4, 0.8), 0.16, 0.5, '#FF9A5C', 0.35); p.vx = zuf(-0.9, 0.9); p.vz = zuf(-0.9, 0.9); p.brems = 3; } if (e.kind === 'brecher') { wackeln(0.25); druck(x, y, z, 0.2, 0.015, 0.3); } }
       },
+      schall(e) {
+        const q = tuerme.get(e.tower.id); if (!q || !q.m) return; const A = muendungVon(q.m.root), x = wx(e.x), z = wz(e.y), rund = e.kegel > 3;
+        if (rund) { for (let i = 0; i < 3; i++) schallDa.push({ x, z, y: 0.5, a: 0, r: e.r, kegel: Math.PI, k: e.k * (1 - 0.2 * i), t: -0.05 * i }); ringWelle(x, 0.06, z, 0.2, e.r, 0.45, SCHALLF, e.k); druck(x, 0.3, z, 0.3, 0.007 * e.k, 0.35); }
+        else { if (schallDa.length < 24) schallDa.push({ x, z, y: A.y, a: e.a, r: e.r, kegel: e.kegel, k: e.k, t: 0 }); druck(A.x + Math.cos(e.a) * 0.5, A.y, A.z + Math.sin(e.a) * 0.5, 0.2, 0.012 * e.k, 0.26); }
+        blitzen(A.x, A.y, A.z, 0.14, 0.9, SCHALLF, 0.9 * e.k);
+      },
       hit(e) {
         const q = e.enemy && gegner.get(e.enemy.id); if (q) { const s = e.kind === 'laser' ? 0.25 : e.kind === 'nova' ? 0.35 : 0.6; if (q.m) { const u = q.m.root.userData; u.flash = Math.max(u.flash || 0, s); } else q.blitz = Math.max(q.blitz, s); if (e.crit) q.sum = 0; else if (voll() && (e.enemy.boss || e.enemy.gross)) { if (q.sum === 0) q.sumT = 0.3; q.sum += e.dmg; q.gut = e.enemy.gut; } }
         const x = wx(e.x), y = e.h, z = wz(e.y);
         if (e.crit) { if (++treffer > 10 && !(e.enemy && e.enemy.boss)) return; neu('platzer', x, y, z, 0.15, 0.35, 0.8, '#FFE08A', 0.8, 1).dreh = Math.random() * 6; funken(x, y, z, 5, 4, '#FFD36B', 0.1); if (e.enemy && zaehE(e.enemy)) zahl(x, y, z, e.dmg, e.enemy ? 1 + Math.min(1.5, e.dmg / e.enemy.maxHp) : 1); if (e.enemy && e.dmg > e.enemy.maxHp * 0.4 && e.enemy.maxHp > 200) halt(0.05); return; }
         if (++treffer > 14) return;
         const lk = LOOK[v.look[e.kind] || 0]; if (lk && e.kind !== 'laser') { lookTreffer(lk, x, y, z); return; }
-        if (e.kind === 'puls' || e.kind === 'bolzen') { funken(x, y, z, 3, 2.8, e.kind === 'puls' ? FA : BOLZEN, 0.09); blitzen(x, y, z, 0.1, 0.4, '#FFFFFF', 0.8); } else if (e.kind === 'nova') funken(x, y, z, 2, 2.6, '#FFE066', 0.08);
+        if (e.kind === 'puls' || e.kind === 'bolzen') { funken(x, y, z, 3, 2.8, e.kind === 'puls' ? FA : BOLZEN, 0.09); blitzen(x, y, z, 0.1, 0.4, '#FFFFFF', 0.8); } else if (e.kind === 'nova') funken(x, y, z, 2, 2.6, '#FFE066', 0.08); else if (e.kind === 'klinge') funken(x, y, z, 2, 3.6, '#FFD9A0', 0.09); else if (e.kind === 'schall') { neu('reif', x, y, z, 0.2, 0.2, 0.7, SCHALLF, 0.9, 1); funken(x, y, z, 2, 2.6, SCHALLF, 0.08); }
       },
       boom(e) {
         const x = wx(e.x), z = wz(e.y), r = e.r || 0.6;
@@ -1183,14 +1210,14 @@
     const basis = {}, TORLICHT = { gold: [1, 0.86, 0.62], wolke: [0.86, 0.94, 1], nacht: [0.02, 0.03, 0.08] }; let bOrt = null, bName = '', bO = {}, flug = null, allFuer = '', allTex = null; const flugWeg = new T.Vector3(), flugAlt = new T.Vector3(), flugC = new T.Vector3();
     const sternRaum = TD.Basis.sterne(); basisG.add(sternRaum.gruppe); sternRaum.gruppe.visible = false;
     function basisOrt(n) { if (!basis[n]) { basis[n] = TD.Basis[n]({ renderer, bild, strahlen, neu, ringWelle, zuf, FA: () => FA }); basis[n].gruppe.visible = false; basisG.add(basis[n].gruppe); } return basis[n]; }
-    function halleDrehen() { const O = basis.halle; O.quer(K.W > K.H * 1.05 && K.W >= 560); if (O.neu) { O.neu = false; schattenFuer = ''; } }
+    function halleDrehen() { const O = basis.halle; O.quer(); if (O.neu) { O.neu = false; schattenFuer = ''; } }
     function basisAus() { for (const n in basis) basis[n].gruppe.visible = false; sternRaum.gruppe.visible = false; bOrt = null; bName = ''; }
     function lichtSetzen() { if (!bOrt) { Welten.licht(raumFuer || sektor.ort); return; } const l = bOrt.licht, s = Modelle.sonne; s.sRicht.value.set(...l.richt).normalize(); s.sFarbe.value.setRGB(...l.sonne); s.sHimmel.value.setRGB(...l.himmel); s.sBoden.value.setRGB(...l.boden); }
     // Weltraum hinter dem Kreuzer: ein Nebel in den Farben des Schauplatzes, die Sterne davor sind echte Punkte
     function allMalen() {
       if (allFuer === sektor.order) return allTex.texture; allFuer = sektor.order; if (allTex) allTex.dispose(); allTex = TD.Basis.nebel(renderer, sektor.farbe, sektor.order + 1); return allTex.texture;
     }
-    function blickJetzt(still) { return bOrt ? bOrt.blick(bO.blick, uhr, still, bO) : { p: schauPunkte, gier: still ? 0.4 : 0.4 * Math.sin(uhr * 0.12) + 0.25, nick: 30 + (still ? 0 : 0.5 * Math.sin(uhr * 0.31)), fov: 27 }; }
+    function blickJetzt(still) { return bOrt ? bOrt.blick(bO.blick, uhr, still, bO) : { p: schauPunkte, gier: schub + (still ? 0.25 : 0.3 * Math.sin(uhr * 0.12) + 0.2), nick: 30 + (still ? 0 : 0.5 * Math.sin(uhr * 0.31)), fov: 27 }; }
     // Wo eine Fahrt den Ort verlässt oder betritt: am Hangartor, sonst weit draußen
     const randLage = { c: new T.Vector3(), gier: 0, nick: 0, fov: 30 };
     function rand(durchsTor, P) {
@@ -1216,8 +1243,11 @@
     }
     v.flugEnde = function () { if (!flug) return; if (flug.teil === 1) flug.tausch(); flug = null; post.u.tor.value.w = 0; zwang = true; };
     Object.defineProperty(v, 'flugRest', { get: () => !flug ? 0 : flug.teil === 1 ? flug.d - flug.t + flug.d2 : flug.d - flug.t });
-    // Bildschirmpunkt unter Plattform k der Halle
-    v.hallenPunkt = function (k) { const h = basis.halle; if (!h || bOrt !== h) return null; h.anker(k, tmpV).project(kam); return { x: (tmpV.x + 1) / 2 * K.W, y: (1 - tmpV.y) / 2 * K.H }; };
+    v.hallenTreffer = function (cx, cy) { const h = basis.halle; return h && bOrt === h ? h.treffer((cx - K.L) / K.W * 2 - 1, 1 - (cy - K.T) / K.H * 2, kam) : null; };
+    let ziehUhr = 0; v.ringZiehen = function (dx) { const h = basis.halle, t = performance.now() / 1000, d = Math.min(0.1, t - ziehUhr); ziehUhr = t; return h && bOrt === h ? h.ziehen(-dx / K.W * 1.15, d) : null; };
+    v.ringLos = function () { const h = basis.halle; return h && bOrt === h ? h.loslassen() : null; };
+    // Blättern: Die Welt neigt sich mit dem Finger und federt zurück
+    let schub = 0, schubZiel = 0; v.schieben = dx => { schubZiel = dx == null ? 0 : 0.3 * Math.tanh(-dx / 260); };
     v.tippen = function () { if (bOrt === basis.halle && bO.blick === 'alle') bOrt.winken(); else if (bOrt && bOrt === basis.aussen) bOrt.gruss(); };
     v.halle = function (fn, ...a) { const h = basis.halle; if (h && bOrt === h) h[fn](...a); };
 
@@ -1243,73 +1273,141 @@
     }
 
     /* ---------- Szenen ---------- */
-    const wegwerfen = [], merk = o => { wegwerfen.push(o); return o; };
-    let raumFuer = '', ort = null, raumTex = null;
-    function spielLeeren() { for (const q of tuerme.values()) if (q.m) q.m.dispose(); for (const q of kapselnDa.splice(0)) q.k.dispose(); tuerme.clear(); for (const q of gegner.values()) if (q.m) q.m.dispose(); gegner.clear(); for (const k in horden) { horden[k].leeren(); horden[k].fertig(); } lanzen.length = 0; titanNeu.clear(); for (const q of leichen) q.m.dispose(); leichen.length = 0; finale = null; tore.length = 0; Welten.heil(); salven.length = wachSchuss.length = 0; for (const q of spuren) q.t = 99; tonK = 0; himmelId = ''; seile.clear(); pulse.length = zugSeile.length = 0; for (const q of lichter) q.t = 99; if (kuppelNetz) kuppelNetz.visible = false; if (drohnen) drohnen.visible = false; }
+    let raumFuer = '', ort = null, raumTex = null, raumAlt = null;
+    function spielLeeren() { for (const q of tuerme.values()) if (q.m) q.m.dispose(); for (const q of kapselnDa.splice(0)) q.k.dispose(); tuerme.clear(); schallDa.length = 0; for (const q of gegner.values()) if (q.m) q.m.dispose(); gegner.clear(); for (const k in horden) { horden[k].leeren(); horden[k].fertig(); } lanzen.length = 0; titanNeu.clear(); for (const q of leichen) q.m.dispose(); leichen.length = 0; finale = null; tore.length = 0; if (ort) ort.heil(); salven.length = wachSchuss.length = 0; for (const q of spuren) q.t = 99; tonK = 0; himmelId = ''; seile.clear(); pulse.length = zugSeile.length = 0; for (const q of lichter) q.t = 99; if (kuppelNetz) kuppelNetz.visible = false; if (drohnen) drohnen.visible = false; }
     function leeren() {
-      ort = null; welt.clear(); while (wegwerfen.length) wegwerfen.pop().dispose(); spielLeeren(); buehneLeeren(); while (L.length) frei.push(L.pop());
+      ort = null; welt.clear(); spielLeeren(); buehneLeeren(); while (L.length) frei.push(L.pop());
       tn = 0; zahlen.length = boegen.length = flieger.length = saeulen.length = 0; beben = rot = blitz = kalt = lupe = stopp = 0; for (const w of wellen) w.t = 9;
       v.setZug(null); v.setSelected(null); v.setAim(null); hilfeA = 0; bordSchuss.length = 0; for (const m of [schwarmNetz, minenNetz]) if (m) { m.count = 0; m.visible = false; } for (const k in schussArt) { schussArt[k].count = 0; schussArt[k].visible = false; }
     }
     function sektorSetzen(id, ort) {
       sektor = TD.SECTORS[id] || TD.SECTORS.aurora; const f = sektor.farbe; HA = f.a; HB = f.b; HF = f.f; FA = F(HA); FB = F(HB); FF = F(HF); balken.mat.uniforms.voll.value.set(HF);
-      ort = ort || sektor.ort; if (bOrt) lichtSetzen(); else Welten.licht(ort);
-      if (raumFuer === ort) return; raumFuer = ort; const c = leinwand(640, 1280); Welten.himmel(ort, c); const t = new T.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = T.LinearFilter; if (raumTex) raumTex.dispose(); raumTex = t;
+      if (!ort) return; himmelNeu(ort); raumMat.uniforms.m.value = 0; Welten.licht(ort); // im Menü wechseln Himmel und Licht erst mit der Welt
     }
-    v.sektor = sektorSetzen;
+    v.sektor = id => sektorSetzen(id);
     v.loadMap = function (map, sek) {
-      leeren(); szene = 'kampf'; sektorSetzen(sek, map.ort); { const n = sektor.volk || null; if (n !== volk) { hordenWeg(); volk = n; } } geo = TD.mapGeo(map); spiel.visible = true; buehne.visible = false;
-      ort = merk(Welten.baue(map.ort || sektor.ort, map)); welt.add(ort.gruppe);
+      flug = null; post.u.tor.value.w = 0; leeren(); szene = 'kampf'; sektorSetzen(sek, map.ort || TD.SECTORS[sek].ort); { const n = sektor.volk || null; if (n !== volk) { hordenWeg(); volk = n; } } geo = TD.mapGeo(map); spiel.visible = true; buehne.visible = false;
+      ort = weltHolen(auftrag(Object.assign({ sektor: sek }, map))); welt.add(ort.gruppe); vorratKuerzen(); // steht meist schon aus der Auswahl bereit
       if (!kern) { kern = Modelle.core(); spiel.add(kern.root); } kern.root.scale.setScalar(1.22); kern.root.visible = true; kern.root.position.set(wx(map.goal[0]), 0, wz(map.goal[1]));
       brettPunkte = []; const a = BB / 2 + 0.05, z = BT / 2 + 0.03; for (const s of [-1, 1]) brettPunkte.push(new T.Vector3(s * a, 0, -z), new T.Vector3(s * a, 0, z), new T.Vector3(s * (a - 0.6), 0.8, -z + 0.75));
       K.gx = K.gy = K.vx = K.vy = 0; K.zu = false; K.z = K.zz = 1; K.ox = K.oz = K.zox = K.zoz = 0; K.intro = 1; K.lauf = K.steil = 0; K.ph = 1.2; film.t = 9; messFrist = 1.5; zwang = true;
     };
     /* Alles für diesen Kampf fertig auf die Grafikkarte legen, solange der Vorhang zu ist: Netze, Programme, Gegnerbilder. Danach hakt nichts mehr. */
     v.vorbereiten = function (g) {
-      if (!gewaermt) { gewaermt = true; warm = vorwaermen(); } try { while (warm && !warm.next().done); } catch (e) { console.warn('Vorbereitung', e); } warm = null;
+      if (!gewaermt) { gewaermt = true; warm = vorwaermen(); } vorhangBis = performance.now() + 3000; // der Rest entsteht Bild für Bild hinter dem Vorhang
       const arten = new Set(g.enemies.map(e => e.type)); for (let n = Math.max(1, g.wave); n <= Math.min(g.waveCount, g.wave + 14); n++) for (const q of g.waveInfo(n)) arten.add(q.type); for (const k of arten) { const E = TD.ENEMIES[k]; for (const n of [E.inner, E.summon, E.wagons && 'segment']) if (n && TD.ENEMIES[n]) arten.add(n); } // wächst beim Durchlaufen mit
       const z = new T.WebGLRenderTarget(8, 8), alt = renderer.getRenderTarget(), k0 = kam.position.clone(); for (const k of arten) { if (TD.ENEMIES[k].boss) { const m = Modelle.enemy(k, volk); spiel.add(m.root); renderer.setRenderTarget(z); renderer.render(scene, kam); m.dispose(); m.root.removeFromParent(); } const h = hordeVon(k); h.leeren(); h.setz(0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0); h.fertig(); }
-      geraetBauen(); for (const m of [schwarmNetz, minenNetz]) { m.count = 1; m.visible = true; } for (const k of ['rakete', 'brecher']) { const m = schussMesh(k); m.count = 1; m.visible = true; } truemmer.count = 1; truemmer.visible = asteroiden.visible = true;
+      geraetBauen(); for (const m of [schwarmNetz, minenNetz]) { m.count = 1; m.visible = true; } for (const k of ['rakete', 'brecher', 'klinge']) { const m = schussMesh(k); m.count = 1; m.visible = true; } truemmer.count = 1; truemmer.visible = asteroiden.visible = true;
       kam.position.set(0, 14, 12); kam.rotation.set(-0.85, 0, 0); kam.fov = 50; kam.near = 0.5; kam.far = 200; kam.clearViewOffset(); kam.updateProjectionMatrix(); kam.updateMatrixWorld(true); schattenFuer = ''; try { schattenBild(); } catch (e) { /* folgt im ersten Bild */ } renderer.setRenderTarget(z); renderer.render(scene, kam); renderer.setRenderTarget(alt);
       for (const k in horden) { horden[k].leeren(); horden[k].fertig(); } for (const k in schussArt) { schussArt[k].count = 0; schussArt[k].visible = false; } truemmer.count = 0; truemmer.visible = false; for (const m of [schwarmNetz, minenNetz]) { m.count = 0; m.visible = false; } kam.position.copy(k0); z.dispose(); schattenFuer = ''; messFrist = 1.5;
     };
 
     /* ---------- Bühne: Held oder ausgewähltes Modell vor dem Sektor ---------- */
-    let schau = null, schauFuer = '', schauAn = false;
+    let schau = null, schauAn = false;
     const schauPunkte = []; for (const a of [-2.6, 2.6]) for (const b of [-3.4, 3.2]) schauPunkte.push(new T.Vector3(a, 0, b), new T.Vector3(a * 0.8, 1.1, b));
-    // Startbild: Schauplatz mit ein paar Türmen, dazu ein Jäger auf Streife
-    const SCHAU = [['laser', 4, 'b'], ['puls', 3, 'a'], ['tesla', 4, 'a'], ['moerser', 4, 'a'], ['brenner', 4, 'a'], ['hangar', 4, 'a'], ['gravi', 4, 'a'], ['anker', 3, 'a'], ['rakete', 4, 'b'], ['nova', 3, 'a'], ['miner', 3, 'a'], ['puls', 4, 'b']];
-    function schauBauen(id, map) {
-      map = map || TD.levelMap(1); const nr = id + '/' + map.level; if (schau && schauFuer === nr) return schauZeigen(true); schauWeg(); schauFuer = nr; schauAn = true; map = Object.assign({}, map, { ort: id });
-      const w = Welten.baue(id, map), g = TD.mapGeo(map), r = TD.rng(8), frei = []; for (let i = 0; i < 400 && frei.length < SCHAU.length; i++) { const { x, y } = g.plaetze[Math.floor(r() * g.plaetze.length)]; if (g.naechst(x, y).d < 1.8 && Math.hypot(x - map.goal[0], y - map.goal[1]) > 1.75 && !frei.some(q => q[0] === x && q[1] === y)) frei.push([x, y]); }
-      const teile = SCHAU.map(([k, l, b]) => { const [x, y] = frei.shift() || [0, 0], m = Modelle.tower(k, l, b, 0); m.root.position.set(wx(x), 0, wz(y)); m.root.scale.setScalar(GT); buehne.add(m.root); return { m, t: { aim: 0, stats: { rate: 1 }, beams: [], heat: 0 }, a: r() * 6 }; });
-      const jet = Modelle.hero('falke'); buehne.add(jet.root); const k = Modelle.core(); k.root.position.set(wx(map.goal[0]), 0, wz(map.goal[1])); buehne.add(k.root); welt.add(w.gruppe);
-      schau = { w, teile, jet, k, netze: [w.gruppe, jet.root, k.root, ...teile.map(q => q.m.root)], weg() { w.dispose(); w.gruppe.removeFromParent(); for (const q of teile) { q.m.dispose(); q.m.root.removeFromParent(); } jet.root.removeFromParent(); if (jet.dispose) jet.dispose(); k.root.removeFromParent(); if (k.dispose) k.dispose(); } };
-      schattenFuer = '';
+    // Der Schauplatz im Menü: eine Welt mit einem festen Trupp Türme, dazu ein Jäger auf Streife. Beim Wechsel zerlegt sich die alte Welt, die neue setzt sich zusammen, dann landet der Trupp.
+    const SCHAU = [['laser', 4, 'b'], ['puls', 3, 'a'], ['tesla', 4, 'a'], ['moerser', 4, 'a'], ['brenner', 4, 'a'], ['hangar', 4, 'a'], ['gravi', 4, 'a'], ['anker', 3, 'a'], ['rakete', 4, 'b'], ['nova', 3, 'a'], ['miner', 3, 'a'], ['klinge', 4, 'b'], ['schall', 4, 'a'], ['puls', 4, 'b']];
+    const weich = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, federt = u => { u = clamp(u, 0, 1) - 1; return 1 + 2.2 * u * u * u + 1.2 * u * u; };
+    const WECHSEL = 1.25; // Sekunden von der ersten schwebenden Scholle bis zum letzten gelandeten Turm
+    function plaetzeFuer(map) { // so weit wie möglich verteilt, aber nah genug an der Bahn
+      const g = TD.mapGeo(map), r = TD.rng(8), L = []; for (let i = 0; i < 400 && L.length < SCHAU.length; i++) { const { x, y } = g.plaetze[Math.floor(r() * g.plaetze.length)]; if (g.naechst(x, y).d < 1.8 && Math.hypot(x - map.goal[0], y - map.goal[1]) > 1.75 && !L.some(q => q[0] === x && q[1] === y)) L.push([x, y]); } return L;
     }
-    function schauWeg() { if (schau) { schau.weg(); schau = null; schauFuer = ''; schauAn = false; } }
-    function schauZeigen(an) { if (schau && schauAn !== an) { schauAn = an; for (const n of schau.netze) n.visible = an; schattenFuer = ''; } } // bleibt gebaut, damit der nächste Flug dorthin nicht stockt
-    v.vorbau = function (map) { schauBauen(raumFuer || 'mond', map); schauZeigen(false); if (bOrt) lichtSetzen(); };
+    function schauHolen() {
+      if (schau) return schau; const r = TD.rng(5), jet = Modelle.hero('falke'), k = Modelle.core(); buehne.add(jet.root, k.root);
+      const teile = SCHAU.map(([k, l, b]) => { const m = Modelle.tower(k, l, b, 0); m.root.scale.setScalar(0); buehne.add(m.root); return { m, von: null, nach: null, da: false, t: { aim: 0, stats: { rate: 1 }, beams: [], heat: 0 }, a: r() * 6 }; });
+      schau = { w: null, alt: null, ziel: null, seite: 1, t: 0, vor: 0, ab: 0, start: 0, laeuft: false, kern: [null, null], teile, jet, k, weg() { schauFertig(); if (schau.w) schau.w.gruppe.removeFromParent(); for (const q of teile) { q.m.dispose(); q.m.root.removeFromParent(); } jet.root.removeFromParent(); if (jet.dispose) jet.dispose(); k.root.removeFromParent(); if (k.dispose) k.dispose(); } };
+      return schau;
+    }
+    // Auf map wechseln, sobald die Welt fertig gebaut ist. seite = Richtung der Welle (1 nach rechts blättern, -1 nach links)
+    function schauWill(map, seite) {
+      const s = schauHolen(), q = auftrag(map); s.start = 0; if (s.ziel && s.ziel.name === q.name) return; s.ziel = q; s.seite = seite || 1; wunsch = q;
+    }
+    function lichtZwischen(A, B, k) { const a = Welten.ort(A || B).licht, b = Welten.ort(B).licht, s = Modelle.sonne, m = n => a[n].map((v, i) => lerp(v, b[n][i], k)); s.sRicht.value.set(...m('richt')).normalize(); s.sFarbe.value.setRGB(...m('sonne')); s.sHimmel.value.setRGB(...m('himmel')); s.sBoden.value.setRGB(...m('boden')); }
+    function schauLos() {
+      const s = schau, w = weltHolen(s.ziel); s.alt = s.w; s.w = w; s.name = s.ziel.name; s.t = 0; s.laeuft = true; s.vonOrt = raumFuer; himmelNeu(s.ziel.id); welt.add(w.gruppe); const P = plaetzeFuer(s.ziel.map); s.kern = [s.kern[1], s.ziel.map.goal];
+      s.teile.forEach((q, i) => { q.von = q.nach; q.nach = P[i] || P[0]; q.da = false; }); w.wandel(1, s.seite, true, FA); s.g = s.ziel;
+    }
+    function schauFertig() { const s = schau; if (!s || !s.laeuft) return; s.laeuft = false; s.vor = 0; if (s.alt && s.alt !== s.w) { s.alt.gruppe.removeFromParent(); s.alt.heil(); } s.alt = null; s.w.wandel(0, s.seite, true); s.w.gruppe.visible = schauAn; raumMat.uniforms.m.value = 0; for (const q of s.teile) q.da = true; if (!bOrt) lichtSetzen(); schattenFuer = ''; vorratKuerzen(); }
+    function schauSchritt(rdt) {
+      const s = schau; if (!s) return; const neu_ = s.ziel && s.ziel.name !== s.name;
+      if (!s.laeuft) {
+        if (neu_ && weltFertig(s.ziel)) { if (ruhig || v.effekte === 'ruhig') { if (s.w && !flug) fliegen('weit', () => { if (s.ziel.name === s.name || !weltFertig(s.ziel)) return; schauLos(); schauFertig(); }); else if (!s.w) { schauLos(); schauFertig(); } } else schauLos(); }
+        else { const z = neu_ && s.w && !(ruhig || v.effekte === 'ruhig') ? 0.2 : 0; if (s.vor !== z) { s.vor = z > s.vor ? Math.min(z, s.vor + rdt * 0.55) : Math.max(z, s.vor - rdt * 1.4); if (s.w) s.w.wandel(s.vor, s.seite, false, FA); if (!s.vor) schattenFuer = ''; } }
+      }
+      if (s.laeuft) {
+        s.t += rdt * (neu_ ? 2.2 : 1); if (s.t >= WECHSEL) schauFertig(); else {
+          if (s.alt) s.alt.wandel(Math.max(s.vor, lerp(s.vor, 1, Math.pow(clamp(s.t / 0.68, 0, 1), 1.25))), s.seite, false, FA); s.w.wandel(1 - Math.pow(weich((s.t - 0.16) / 0.86), 0.8), s.seite, true, FA);
+          const m = weich((s.t - 0.05) / 0.8); raumMat.uniforms.m.value = 1 - m; if (!bOrt) lichtZwischen(s.vonOrt, raumFuer, m);
+        }
+      }
+      schattenKraft = s.laeuft || s.vor > 0 ? Math.max(0, schattenKraft - rdt * 7) : Math.min(1, schattenKraft + rdt * 4);
+    }
+    // Wo ein Teil des Trupps gerade ist: 0 weg, 1 gelandet. Rückgabe [Feld, Größe, Höhe]
+    function truppLage(q, x0, dauerhaft) {
+      const s = schau, versatz = f => (0.5 - s.seite * wx(f[0]) / BB) * 0.3; if (s.start > 0) { const u = clamp((uhr - s.start - versatz(q.nach) * 0.5) / 0.34, 0, 1); return [q.nach, 1 - u * u, 3.4 * u * u]; }
+      if (!s.laeuft) return [q.nach, q.nach ? 1 : 0, 0]; const u = q.von ? clamp((s.t - versatz(q.von)) / 0.3, 0, 1) : 1; if (u < 1) return [q.von, 1 - u * u * u, 1.7 * u * u];
+      const k = (s.t - 0.5 - versatz(q.nach)) / 0.42; if (k <= 0) return [q.nach, 0, 0]; if (k > 0.72 && !q.da) { q.da = true; if (!dauerhaft) { const x = wx(q.nach[0]), z = wz(q.nach[1]); ringWelle(x, 0.06, z, 0.25, 0.95, 0.4, HA, 0.8, 'welle'); for (let i = 0; i < 4; i++) { const a = i * 1.57 + q.a, p = neu('rauch', x + 0.3 * Math.cos(a), 0.08, z + 0.3 * Math.sin(a), 0.5, 0.12, 0.42, '#DDE6F2', 0.3, 0.2); p.vx = 0.9 * Math.cos(a); p.vz = 0.9 * Math.sin(a); } } }
+      return [q.nach, federt(k), 1.6 * Math.pow(1 - clamp(k / 0.75, 0, 1), 2)];
+    }
+    function schauWeg() { if (schau) { schau.weg(); schau = null; schauAn = false; wunsch = null; } }
+    function schauZeigen(an) { schauAn = an; if (!schau) return; if (!an) schauFertig(); if (schau.w) schau.w.gruppe.visible = an; schau.jet.root.visible = schau.k.root.visible = an; for (const q of schau.teile) q.m.root.visible = an; schattenFuer = ''; } // bleibt gebaut, damit der nächste Flug dorthin nicht stockt
+    v.abheben = function () { if (schau && schau.w && !schau.laeuft && !(ruhig || v.effekte === 'ruhig')) schau.start = uhr; }; // der Trupp macht Platz für den Kampf
+    v.schauFrei = () => !schau || (!schau.laeuft && (!schau.ziel || schau.ziel.name === schau.name)); // für Tests
+
+    /* ---------- Welten auf Vorrat: entstehen scheibchenweise zwischen den Bildern, damit nie etwas hakt ---------- */
+    const weltVorrat = new Map(), himmelVorrat = new Map(); let wunsch = null, nachbarn = [], bau = null, schattenKraft = 1;
+    let eilig = false; // true = am Stück fertig bauen, nicht auf Nebenläufiges warten
+    const auftrag = map => { const id = map.ort || TD.SECTORS[map.sektor || 'aurora'].ort; return { id, map, name: id + '/' + map.seed }; }, weltFertig = q => weltVorrat.has(q.name) && himmelVorrat.has(q.id);
+    const vorn = (M, k) => { const w = M.get(k); M.delete(k); M.set(k, w); return w; }; // zuletzt Benutztes ans Ende
+    function himmelAblegen(id, c) { if (himmelVorrat.has(id)) return vorn(himmelVorrat, id); const t = new T.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = T.LinearFilter; himmelVorrat.set(id, t); return t; }
+    function himmelHolen(id) { if (himmelVorrat.has(id)) return vorn(himmelVorrat, id); const c = leinwand(640, 1280); Welten.himmel(id, c); return himmelAblegen(id, c); }
+    function himmelNeu(id) { const t = himmelHolen(id); raumAlt = raumTex || allTex && allTex.texture; raumTex = t; raumFuer = id; }
+    function weltHolen(q) {
+      if (!weltVorrat.has(q.name)) { if (bau && bau.q.name === q.name) { eilig = true; try { while (!bau.g.next().done); } catch (e) { console.warn('Weltbau', e); } eilig = false; bau = null; } if (!weltVorrat.has(q.name)) weltVorrat.set(q.name, Welten.baue(q.id, q.map)); }
+      const w = vorn(weltVorrat, q.name); w.heil(); return w;
+    }
+    function vorratKuerzen() {
+      const halten = new Set([ort, schau && schau.w, schau && schau.alt]); for (const [k, w] of weltVorrat) { if (weltVorrat.size <= 4) break; if (halten.has(w) || (wunsch && wunsch.name === k)) continue; w.dispose(); weltVorrat.delete(k); }
+      for (const [k, t] of himmelVorrat) { if (himmelVorrat.size <= 4) break; if (k === raumFuer || t === raumAlt || (wunsch && wunsch.id === k)) continue; t.dispose(); himmelVorrat.delete(k); }
+    }
+    function* weltBau(q) {
+      if (!himmelVorrat.has(q.id)) { const c = leinwand(640, 1280); yield* Welten.himmelG(q.id, c); yield; const t = himmelAblegen(q.id, c); yield; renderer.initTexture(t); yield; }
+      if (weltVorrat.has(q.name)) return; let w = yield* Welten.bauen(q.id, q.map), ok = false, fertig = null;
+      try { // Programme übersetzen lassen, ohne darauf zu warten, dann Netz für Netz auf die Grafikkarte legen
+        const sz = new T.Scene(), N = [...w.gruppe.children], sicht = N.map(m => m.visible); sz.add(w.gruppe); w.gruppe.visible = true; for (const m of N) m.visible = true; yield 1;
+        if (renderer.compileAsync) { let da = false; const alt = renderer.getRenderTarget(); renderer.setRenderTarget(post.ziel); fertig = renderer.compileAsync(sz, kam).then(() => { da = true; }, () => { da = true; }); renderer.setRenderTarget(alt); const t0 = performance.now(); while (!da && !eilig && performance.now() - t0 < 1500) yield 1; }
+        const z = new T.WebGLRenderTarget(4, 4); for (const m of N) { for (const n of N) n.visible = n === m; const alt = renderer.getRenderTarget(); renderer.setRenderTarget(z); renderer.render(sz, kam); renderer.setRenderTarget(alt); yield 1; } z.dispose(); N.forEach((m, i) => { m.visible = sicht[i]; }); w.gruppe.removeFromParent(); w.heil(); weltVorrat.set(q.name, w); ok = true; vorratKuerzen();
+      } finally { if (!ok) { if (fertig) fertig.then(() => w.dispose()); else w.dispose(); } } // three fragt die Programme noch ab, vorher nicht wegwerfen
+    }
+    // Baut höchstens ms Millisekunden weiter. yield 1 = für dieses Bild genug. Liefert true, solange etwas entsteht
+    function bauSchritt(ms) {
+      const q = wunsch && !weltFertig(wunsch) ? wunsch : nachbarn.find(n => !weltFertig(n)); if (bau && (!q || bau.q.name !== q.name) && (bau.q !== q)) { if (q || !bau.q) { bau.g.return(); bau = null; } } if (!bau) { if (!q) return false; bau = { q, g: weltBau(q) }; }
+      messAus = true; try { const t0 = performance.now(); do { const r = bau.g.next(); if (r.done) { bau = null; break; } if (r.value === 1) break; } while (performance.now() - t0 < ms); } catch (e) { console.warn('Weltbau', e); nachbarn = nachbarn.filter(n => n !== bau.q); if (wunsch === bau.q) { wunsch = null; if (schau) schau.ziel = null; } bau = null; } return true;
+    }
+    v.vorrat = function (maps) { nachbarn = maps.map(auftrag); }; // was als Nächstes gebraucht werden könnte
     function schauBild(dt) {
-      Welten.zeit.value = uhr; Welten.hinweis.value = 0.35; Welten.bau.value = 0; Welten.zielF.value.z = 0; schau.w.update(uhr, dt, fx); for (const q of schau.teile) { q.t.aim = q.a + 0.9 * Math.sin(uhr * 0.35 + q.a); q.m.update(q.t, dt, uhr); } schau.k.update(dt, uhr, 1);
-      const a = uhr * 0.55, x = 3.1 * Math.cos(a), z = 4 * Math.sin(a), vx = -3.1 * Math.sin(a), vz = 4 * Math.cos(a), w = Math.atan2(vz, vx), R = schau.jet.root; R.position.set(x, 1.7 + 0.15 * Math.sin(uhr), z); R.rotation.set(0, -w, 0); R.scale.setScalar(1.5); schau.jet.update({ a: w, vx: vx * 1.6, vy: vz * 1.6, stun: 0 }, dt, uhr);
-      const c = Math.cos(w), s = Math.sin(w); for (const k of [-0.17, 0.17]) { const X = x - c * 0.5 - s * k, Z = z - s * 0.5 + c * k; bild.setz('schein', X, R.position.y, Z, 0.55, 0.55, 0, 0.5, 0.85, 1, 1, 1, 0); if (dt > 0) neu('funke', X, R.position.y, Z, 0.7, 0.16, 0.02, '#8FDCFF', 0.6, 1); }
+      const s = schau; if (!s) return; Welten.zeit.value = uhr; Welten.hinweis.value = 0.35; Welten.bau.value = 0; Welten.zielF.value.z = 0; if (s.w && !s.laeuft && !(s.vor > 0)) s.w.update(uhr, dt, fx);
+      for (const q of s.teile) { const [f, g, y] = truppLage(q), R = q.m.root; R.visible = !!f && g > 0.01; if (!R.visible) continue; R.position.set(wx(f[0]), y, wz(f[1])); R.scale.setScalar(GT * g); q.t.aim = q.a + 0.9 * Math.sin(uhr * 0.35 + q.a); q.m.update(q.t, dt, uhr); }
+      { const [f0, f1] = s.kern, u = s.laeuft ? s.t : 9, f = u < 0.4 && f0 ? f0 : f1, g = !f1 ? 0 : u < 0.4 ? f0 ? 1 - weich(u / 0.35) : 0 : federt((u - 0.55) / 0.5) * (u < 0.55 ? 0 : 1), R = s.k.root; R.visible = !!f && g > 0.01; if (R.visible) { R.position.set(wx(f[0]), 0, wz(f[1])); R.scale.setScalar(g); s.k.update(dt, uhr, 1); } }
+      if (s.start > 0 && uhr - s.start > 0.5) { s.jet.root.visible = false; return; } const a = uhr * 0.55, x = 3.1 * Math.cos(a), z = 4 * Math.sin(a), vx = -3.1 * Math.sin(a), vz = 4 * Math.cos(a), w = Math.atan2(vz, vx), R = s.jet.root; R.visible = true; R.position.set(x, 1.7 + 0.15 * Math.sin(uhr), z); R.rotation.set(0, -w, 0); R.scale.setScalar(1.5); s.jet.update({ a: w, vx: vx * 1.6, vy: vz * 1.6, stun: 0 }, dt, uhr);
+      const c = Math.cos(w), n = Math.sin(w); for (const k of [-0.17, 0.17]) { const X = x - c * 0.5 - n * k, Z = z - n * 0.5 + c * k; bild.setz('schein', X, R.position.y, Z, 0.55, 0.55, 0, 0.5, 0.85, 1, 1, 1, 0); if (dt > 0) neu('funke', X, R.position.y, Z, 0.7, 0.16, 0.02, '#8FDCFF', 0.6, 1); }
     }
     function buehneLeeren() { basisAus(); schauWeg(); }
     v.showMenu = function (sek) { if (szene !== 'menu') { leeren(); szene = 'menu'; game = null; geo = null; spiel.visible = false; buehne.visible = true; K.intro = 0; K.neu = true; K.blick = null; flug = null; messFrist = 1.5; } sektorSetzen(sek || 'aurora'); if (!warm && !gewaermt) { gewaermt = true; warm = vorwaermen(); } zwang = true; };
     /* Was die Bühne zeigt. o.ort: 'aussen' (Kreuzer im All), 'halle' (Hangar), 'feld' (Schauplatz; map = bestimmtes Kampffeld, sonst Beispiel des Sektors), 'leer'
        aussen: blick 'heim' | 'dock' | 'weit', stufen (Ausbau), kraft · halle: blick 'alle' | 'turm' | 'schmelze', tuerme, wahl, platz */
+    let alteKraft = null;
     v.zeig = function (o) {
       o = o || { ort: 'feld' }; if (o.ort === 'leer') { fliegen(false, buehneLeeren, 0); return; }
       const n = o.ort, da = n === 'feld' ? !bOrt && schauAn : bName === n, unterwegs = flug && flug.teil === 1, blickNeu = !bO || bO.blick !== o.blick || bO.wahl !== o.wahl;
       const setzen = () => {
-        if (n === 'feld') { basisAus(); bO = o; schauBauen(raumFuer || 'mond', o.map); lichtSetzen(); zwang = true; return; }
-        const O = basisOrt(n); if (bOrt !== O) { basisAus(); schauZeigen(false); bOrt = O; bName = n; O.gruppe.visible = true; sternRaum.gruppe.visible = true; lichtSetzen(); schattenFuer = ''; } bO = o; if (O.quer) halleDrehen(); if (n === 'halle') O.setzen(o.tuerme, o.wahl); else { O.planetSetzen(sektor.ort); if (o.stufen) O.ausbau(o.stufen); } zwang = true;
+        if (n === 'feld') { const da_ = schauAn && !bOrt; basisAus(); bO = o; schauWill(o.map || TD.levelMap(1), o.seite); if (!da_) { schauZeigen(true); lichtSetzen(); } zwang = true; return; }
+        const O = basisOrt(n); if (bOrt !== O) { basisAus(); schauZeigen(false); bOrt = O; bName = n; O.gruppe.visible = true; sternRaum.gruppe.visible = true; lichtSetzen(); schattenFuer = ''; } bO = o; if (O.quer) halleDrehen(); if (n === 'halle') O.setzen(o.tuerme, o.wahl); else { O.planetSetzen(sektor.ort); if (o.stufen) O.ausbau(o.stufen); if (o.kraft && (o.puls || o.kraft !== alteKraft)) O.impuls(o.kraft); alteKraft = o.kraft; } zwang = true;
       };
-      if (unterwegs) { flug.tausch = setzen; return; } if (da) { if (n === 'feld' || !blickNeu) { setzen(); return; } fliegen(false, setzen); } else fliegen(n !== 'feld' && bOrt ? 'tor' : 'weit', setzen);
+      if (unterwegs) { flug.tausch = setzen; return; } if (da) { if (n !== 'aussen' || !blickNeu) { setzen(); return; } fliegen(false, setzen); } else fliegen(n !== 'feld' && bOrt ? 'tor' : 'weit', setzen);
     };
-    function buehneBild(dt) {
-      if (bOrt) { if (bO.sprung) { bO.sprung = false; bOrt.springen(); } sternRaum.bild(uhr, renderer.getPixelRatio(), flugWeg); bOrt.bild(dt, uhr, bO); } else if (schauAn) schauBild(dt);
+    let schauUhr = 0; function buehneBild(dt) {
+      if (bOrt) { if (bO.sprung) { bO.sprung = false; bOrt.springen(); } sternRaum.bild(uhr, renderer.getPixelRatio(), flugWeg); bOrt.bild(dt, uhr, bO); } else if (schauAn) { schub += (schubZiel - schub) * (1 - Math.exp(-dt * 11)); schauSchritt(uhr - schauUhr > 0.1 ? 0 : uhr - schauUhr); schauBild(dt); } schauUhr = uhr;
     }
     const fx = { neu, zuf, explosion, funken, qualm, ringWelle, druck, wackeln, brocken, blitzen, get bild() { return bild; }, get strahlen() { return strahlen; } };
     const staub = []; { const r = TD.rng(61); for (let i = 0; i < 44; i++) staub.push([r(), r(), r(), r()]); }
@@ -1333,11 +1431,15 @@
     };
 
     /* ---------- Vorwärmen: Netze und Programme in kleinen Schritten bauen, damit im Kampf nichts hakt ---------- */
-    let warm = null, gewaermt = false;
+    v.bereit = () => !warm || performance.now() > vorhangBis;
+    let warm = null, gewaermt = false, vorhangBis = 0, warmTakt = 0; TD.Basis.vorab(renderer);
     function* vorwaermen() {
       const z = new T.WebGLRenderTarget(4, 4), zeig = m => { fotoSz.add(m.root || m); renderer.setRenderTarget(z); renderer.render(fotoSz, fotoKam); renderer.setRenderTarget(null); fotoSz.remove(m.root || m); if (m.dispose && m.root) m.dispose(); };
-      fotoKam.position.set(0, 1, 9); fotoKam.rotation.set(0, 0, 0); fotoKam.updateMatrixWorld(); if (!kern) { kern = Modelle.core(); } zeig({ root: kern.root }); spiel.add(kern.root); yield;
-      for (const n of ['aussen', 'halle']) if (!basis[n]) { const O = basisOrt(n); yield; if (n === 'halle') O.quer(K.W > K.H * 1.05 && K.W >= 560); else O.planetSetzen(sektor.ort); yield; if (bOrt !== O) { O.gruppe.visible = true; zeig({ root: O.gruppe }); basisG.add(O.gruppe); O.gruppe.visible = false; } yield; }
+      fotoKam.position.set(0, 1, 9); fotoKam.rotation.set(0, 0, 0); fotoKam.updateMatrixWorld(); if (!kern) { kern = Modelle.core(); } zeig({ root: kern.root }); fotoSz.overrideMaterial = Modelle.schattenStoff; zeig({ root: kern.root }); fotoSz.overrideMaterial = null; spiel.add(kern.root); yield;
+      { const g = sternRaum.gruppe, a = g.visible, s = g.children[1], b = s.visible; g.visible = s.visible = true; zeig({ root: g }); basisG.add(g); g.visible = a; s.visible = b; } yield;
+      if (renderer.compileAsync) for (const id of TD.SECTOR_ORDER.map(k => TD.SECTORS[k].ort)) { // Boden und Weg jeder Welt übersetzen lassen, ohne zu warten
+        const L = Welten.stoffe(id); if (!L.length) continue; const sz = new T.Scene(), g = new T.PlaneGeometry(1, 1), alt = renderer.getRenderTarget(); for (const m of L) sz.add(new T.Mesh(g, m)); let da = false; renderer.setRenderTarget(z); renderer.compileAsync(sz, fotoKam).then(() => { da = true; }, () => { da = true; }); renderer.setRenderTarget(alt); const t0 = performance.now(); while (!da && !eilig && performance.now() - t0 < 1500) yield 1; }
+      for (const n of ['aussen', 'halle']) if (!basis[n]) { const O = basisOrt(n); yield; if (n === 'halle') { yield* TD.Basis.halleVor(); O.quer(); } else O.planetSetzen(sektor.ort); yield; if (bOrt !== O) { O.gruppe.visible = true; zeig({ root: O.gruppe }); basisG.add(O.gruppe); O.gruppe.visible = false; } yield; }
       for (const k in TD.ENEMIES) { zeig(Modelle.enemy(k, 'rost')); yield; }
       for (const k of TD.TITAN_ORDER) { zeig(Modelle.tower(k, 1, null, 0)); yield; }
       for (const k of TD.TOWER_ORDER) for (const [l, b] of [[1, null], [2, null], [3, 'a'], [3, 'b'], [4, 'a'], [4, 'b']]) { zeig(Modelle.tower(k, l, b, v.optik[k] || 0)); yield; }
@@ -1369,12 +1471,13 @@
     const sonnenKam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 40); sonnenKam.layers.set(1); let schattenFuer = '';
     function schattenBild() {
       const L = Modelle.sonne, s = STUFEN[stufe].sch, rt = Modelle.schattenRT; const hs = bOrt && bOrt.schatten; if ((szene !== 'kampf' && !schauAn && !hs) || !s) { L.sArt.value.x = 0; return; }
+      if (szene === 'menu' && !hs && schattenKraft < 0.02) { L.sArt.value.x = 0; return; } // während sich die Welt umbaut
       const key = (hs ? 'halle' + hs.x : raumFuer) + s; if (schattenFuer !== key) {
         schattenFuer = key; const c = sonnenKam; c.position.copy(L.sRicht.value).multiplyScalar(20); c.up.set(0, 1, 0); c.lookAt(0, 0, 0); c.updateMatrixWorld(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
         for (let i = 0; i < 8; i++) { if (hs) tmpV.set(i & 1 ? hs.x : -hs.x, i & 2 ? hs.y1 : hs.y0, i & 4 ? hs.z1 : hs.z0); else tmpV.set(i & 1 ? BB / 2 + 0.2 : -BB / 2 - 0.2, i & 2 ? 1.1 : -0.2, i & 4 ? BT / 2 + 0.6 : -BT / 2 - 1.8); tmpV.applyMatrix4(c.matrixWorldInverse); x0 = Math.min(x0, tmpV.x); x1 = Math.max(x1, tmpV.x); y0 = Math.min(y0, tmpV.y); y1 = Math.max(y1, tmpV.y); z0 = Math.min(z0, -tmpV.z); z1 = Math.max(z1, -tmpV.z); }
         Object.assign(c, { left: x0, right: x1, bottom: y0, top: y1, near: z0 - 4, far: z1 + 2 }); c.updateProjectionMatrix(); rt.setSize(s, s); L.sMat.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); L.sArt.value.set((ort || (schau && schau.w) || {}).stark || 0.8, 1.15 / s, 1.15 / s);
       }
-      L.sArt.value.x = ((ort || (schau && schau.w) || {}).stark || 0.8) * (finale ? clamp(1 - (finale.t - finale.c) * 3, 0, 1) : 1); scene.overrideMaterial = Modelle.schattenStoff; renderer.setRenderTarget(rt); renderer.render(scene, sonnenKam); scene.overrideMaterial = null;
+      L.sArt.value.x = ((ort || (schau && schau.w) || {}).stark || 0.8) * (finale ? clamp(1 - (finale.t - finale.c) * 3, 0, 1) : szene === 'menu' && !hs ? schattenKraft : 1); scene.overrideMaterial = Modelle.schattenStoff; renderer.setRenderTarget(rt); renderer.render(scene, sonnenKam); scene.overrideMaterial = null;
       if (szene === 'kampf') { renderer.autoClear = false; sonnenKam.layers.set(2); renderer.render(scene, sonnenKam); sonnenKam.layers.set(1); renderer.autoClear = true; }
     }
 
@@ -1393,12 +1496,12 @@
       const rdt = clamp(jetzt - letzteUhr, 0, 0.1); messen(jetzt - letzteUhr); letzteUhr = jetzt; uhr += rdt; zeit += dt; if (verloren || !szene) return false;
       if (stopp > 0) stopp -= rdt; if (lupe > 0) lupe -= rdt; v.tempo = v.lesen ? 0.05 : stopp > 0 ? 0.03 : lupe > 0 ? lerp(1, 0.22, Math.min(1, lupe * 2.2)) : 1;
       bild.leeren(); balken.leeren(); strahlen.leeren(); kamera(rdt);
-      { const a = szene === 'menu' ? (K.blick ? K.blick.gier * 0.5 : 0) : K.a || 0, n = szene === 'menu' ? (bOrt && K.blick ? K.blick.nick - 0.4 : 0) : K.a == null ? 0 : K.n - 0.78; raumMat.uniforms.k.value.set(Math.min(1, K.W / K.H * 2) * 0.88, Math.min(1, K.H / K.W / 2) * 0.93, clamp(K.ox * 0.008 - a * 0.17, -0.06, 0.06), clamp(-K.oz * 0.008 - n * 0.12, -0.034, 0.034)); } raumMat.uniforms.hell.value = 1; raumMat.uniforms.b.value = bOrt ? allMalen() : raumTex;
+      { const a = szene === 'menu' ? (K.blick ? K.blick.gier * 0.5 : 0) : K.a || 0, n = szene === 'menu' ? (bOrt && K.blick ? K.blick.nick - 0.4 : 0) : K.a == null ? 0 : K.n - 0.78; raumMat.uniforms.k.value.set(Math.min(1, K.W / K.H * 2) * 0.88, Math.min(1, K.H / K.W / 2) * 0.93, clamp(K.ox * 0.008 - a * 0.17, -0.06, 0.06), clamp(-K.oz * 0.008 - n * 0.12, -0.034, 0.034)); } raumMat.uniforms.hell.value = 1; raumMat.uniforms.b.value = bOrt || !raumTex ? allMalen() : raumTex; raumMat.uniforms.b2.value = raumAlt || raumTex; if (bOrt) raumMat.uniforms.m.value = 0;
       if (szene === 'menu') buehneBild(dt || rdt); else if (game) { Welten.zeit.value = zeit + uhr * 0.4; Welten.hinweis.value = lerp(Welten.hinweis.value, game.state === 'welle' ? 0.12 : 0.75, 0.05); if (finale) finaleSchritt(dt, rdt); if (ort && !(finale && finale.t >= finale.c)) ort.update(uhr, dt, fx); kreuzerZeigen(dt); turmSync(dt); gegnerSync(dt); leichenSchritt(dt, rdt); salvenSchritt(dt); torSchritt(rdt); kernZeichnen(dt); felderBild(dt); if (!finale || finale.t < finale.b) seileZeichnen(dt, rdt); kraefteBild(dt); beute(dt); spurenLegen(dt); vorschau(rdt); frisch = false; schuesse(dt); bogenSchritt(dt); saeulenSchritt(dt); }
       himmelBild(dt, rdt); lichterLegen(rdt); tiefe(); stimmung(); teilchenSchritt(szene === 'menu' ? rdt : dt); zahlenSchritt(dt); fliegerSchritt(rdt); truemmerSchritt(dt); bild.fertig(); balken.fertig(); strahlen.fertig(); strahlen.mat.uniforms.zeit.value = zeit;
       kalt = lerp(kalt, game && game.freeze > 0 ? 1 : 0, Math.min(1, rdt * 7)); if (kalt < 0.005) kalt = 0; rot = Math.max(0, rot - rdt * 1.4); blitz = Math.max(0, blitz - rdt * 1.3);
       const u = post.u; u.rot.value = rot; u.kalt.value = kalt; u.hell.value = blitz; u.z.value = uhr % 7; wellenLegen(rdt);
-      if (warm) { messAus = true; try { const t0 = performance.now(); do { if (warm.next().done) { warm = null; break; } } while (performance.now() - t0 < 5); } catch (e) { warm = null; } }
+      if (szene === 'menu' && bauSchritt(wunsch && !weltFertig(wunsch) ? 8 : flug || (schau && schau.laeuft) ? 2 : 5)) { /* Welten gehen vor */ } else if (warm && (szene === 'menu' || performance.now() < vorhangBis || ++warmTakt % 6 === 0)) { messAus = true; try { const t0 = performance.now(); do { const q = warm.next(); if (q.done) { warm = null; break; } if (q.value === 1) break; } while (performance.now() - t0 < (szene === 'menu' ? 5 : performance.now() < vorhangBis ? 14 : 1)); } catch (e) { warm = null; } }
       renderer.info.reset(); schattenBild(); renderer.setRenderTarget(post.ziel); renderer.setClearColor(0, 1); renderer.render(scene, kam); v.stats.calls = renderer.info.render.calls; v.stats.tri = renderer.info.render.triangles; post.raus(); return true;
     };
     v.intern = { renderer, scene, kam, K, tuerme, gegner, bild, stufeSetzen, explosion, get warm() { return !!warm; } }; // nur für Tests

@@ -1,6 +1,6 @@
 /* Sternwall – Hangar: Ränge, Module, Talente und Lacke der Türme. Rein und ohne DOM, erweitert TD.Meta.
    Eine Leiter je Turm: Jeder Rang schaltet genau eine Sache frei (TD.LEITER) und macht den Turm etwas stärker.
-   Module gehören zu einer Klasse und passen genau in deren drei Türme. Von jedem Modul gibt es eins; weitere Stücke füllen seine Leiste, dann steigt es eine
+   Module gehören zu einer Klasse und passen genau in deren Türme. Von jedem Modul gibt es eins; weitere Stücke füllen seine Leiste, dann steigt es eine
    Seltenheit auf. Es darf in mehreren Türmen zugleich stecken. Profil: p.turm[kind] = { xp, mod: [id, id, id], tal: [0|1|null ×3], lack }, p.modul[id] = { r, n }. */
 (function (root) {
   'use strict';
@@ -9,8 +9,8 @@
   TD.SELTEN = [{ name: 'Standard', farbe: '#A9BAD3' }, { name: 'Selten', farbe: '#4FB4FF' }, { name: 'Episch', farbe: '#C57BFF' }, { name: 'Legendär', farbe: '#FFB02E' }, { name: 'Mythisch', farbe: '#FF5470' }];
   TD.STUECKE = [3, 6, 12, 24]; // so viele Stücke kostet der Aufstieg zur nächsten Seltenheit
   TD.KLASSEN = {
-    impuls: { name: 'Impuls', farbe: '#5CC8FF', tuerme: ['puls', 'nova', 'hangar'] }, energie: { name: 'Energie', farbe: '#C79BFF', tuerme: ['laser', 'tesla', 'brenner'] },
-    wucht: { name: 'Sprengkraft', farbe: '#FF9A5C', tuerme: ['moerser', 'rakete', 'miner'] }, feld: { name: 'Feld', farbe: '#6FF2C4', tuerme: ['anker', 'relais', 'gravi'] }
+    impuls: { name: 'Impuls', farbe: '#5CC8FF', tuerme: ['puls', 'nova', 'hangar', 'klinge'] }, energie: { name: 'Energie', farbe: '#C79BFF', tuerme: ['laser', 'tesla', 'brenner'] },
+    wucht: { name: 'Sprengkraft', farbe: '#FF9A5C', tuerme: ['moerser', 'rakete', 'miner'] }, feld: { name: 'Feld', farbe: '#6FF2C4', tuerme: ['anker', 'relais', 'gravi', 'schall'] }
   };
   TD.KLASSE_ORDER = Object.keys(TD.KLASSEN);
   const O = (klasse, name, k, werte, text) => ({ klasse, name, k, werte, text });
@@ -37,7 +37,7 @@
   TD.moduleFuer = kind => TD.MODUL_ORDER.filter(id => TD.MODULE[id].klasse === TD.klasseVon(kind));
   TD.modulText = (id, r) => TD.MODULE[id].text.replace('#', String(Math.round(TD.MODULE[id].werte[r] * 1000) / 10).replace('.', ','));
   // Wirkung im Turm: Der Feldkern stärkt, was der jeweilige Feldturm kann
-  const KERN = { anker: v => ({ slow: v * 0.3 }), relais: v => ({ haste: v * 0.2 }), gravi: v => ({ dmg: v, splash: v * 0.4 }) };
+  const KERN = { anker: v => ({ slow: v * 0.3 }), relais: v => ({ haste: v * 0.2 }), gravi: v => ({ dmg: v, splash: v * 0.4 }), schall: v => ({ dmg: v, stoss: v * 0.5 }) };
   TD.modulWirkung = (id, r, kind) => { const m = TD.MODULE[id], v = m.werte[r]; return m.k === 'kern' ? KERN[kind](v) : { [m.k]: v }; };
 
   /* ---------- Talente: Wahl auf Rang 3, 6 und 9, jederzeit umsteckbar ---------- */
@@ -54,7 +54,9 @@
     hangar: [[T('Schnell\u00ADfeuer', '+12\u00A0% Tempo', { rate: 0.12 }), T('Funkmast', '+12\u00A0% Reichweite', { range: 0.12 })], [T('Ziel\u00ADsucher', '+12\u00A0% kritische Treffer', { crit: 0.12 }), T('Luft\u00ADhoheit', '+40\u00A0% Schaden gegen Flieger', { air: 0.4 })], [T('Verstär\u00ADkung', 'Eine Drohne mehr', { multi: 1 }), T('Gnaden\u00ADlos', 'Zerstört Gegner unter 8\u00A0% Leben', { execute: 0.08 })]],
     miner: [[T('Dicke Minen', '+12\u00A0% Schaden', { dmg: 0.12 }), T('Streu\u00ADminen', '+15\u00A0% Umkreis', { splash: 0.15 })], [T('Großes Lager', 'Drei Minen mehr liegen bereit', { multi: 1 }), T('Blend\u00ADladung', '15\u00A0% Chance zu lähmen', { stun: 0.15 })], [T('Ketten\u00ADreaktion', 'Was sie zerstören, explodiert', { boom: 0.2 }), T('Hohl\u00ADladung', '+60\u00A0% Schaden gegen Bosse', { boss: 0.6 })]],
     relais: [[T('Starkes Signal', 'Nachbarn feuern 4\u00A0% schneller', { haste: 0.04 }), T('Weites Signal', '+12\u00A0% Reichweite', { range: 0.12 })], [T('Ziel\u00ADhilfe', 'Nachbarn: +5\u00A0% Schaden', { dmgBuff: 0.05 }), T('Spar\u00ADschaltung', '20\u00A0% günstiger', { cost: 0.2 })], [T('Kommando\u00ADnetz', 'Nachbarn: +10\u00A0% Schaden', { dmgBuff: 0.1 }), T('Volle Leistung', 'Nachbarn feuern 10\u00A0% schneller', { haste: 0.1 })]],
-    gravi: [[T('Weiter Sog', '+12\u00A0% größere Löcher', { splash: 0.12 }), T('Weiter Wurf', '+12\u00A0% Reichweite', { range: 0.12 })], [T('Gezeiten\u00ADkraft', '+25\u00A0% Schaden', { dmg: 0.25 }), T('Schnelle Hand', '+15\u00A0% Tempo', { rate: 0.15 })], [T('Riesen\u00ADloch', '+20\u00A0% größere Löcher, +15\u00A0% Schaden', { splash: 0.2, dmg: 0.15 }), T('Doppel\u00ADschicht', '+30\u00A0% Tempo', { rate: 0.3 })]]
+    gravi: [[T('Weiter Sog', '+12\u00A0% größere Löcher', { splash: 0.12 }), T('Weiter Wurf', '+12\u00A0% Reichweite', { range: 0.12 })], [T('Gezeiten\u00ADkraft', '+25\u00A0% Schaden', { dmg: 0.25 }), T('Schnelle Hand', '+15\u00A0% Tempo', { rate: 0.15 })], [T('Riesen\u00ADloch', '+20\u00A0% größere Löcher, +15\u00A0% Schaden', { splash: 0.2, dmg: 0.15 }), T('Doppel\u00ADschicht', '+30\u00A0% Tempo', { rate: 0.3 })]],
+    klinge: [[T('Scharfer Schliff', '+12\u00A0% Schaden', { dmg: 0.12 }), T('Weiter Wurf', '+12\u00A0% Reichweite', { range: 0.12 })], [T('Säge\u00ADzähne', 'Schnitte reißen Panzer auf', { shred: 0.02 }), T('Frost\u00ADstahl', 'Schnitte bremsen', { frost: 0.25 })], [T('Zweite Scheibe', 'Wirft eine Scheibe mehr', { multi: 1 }), T('Ketten\u00ADreaktion', 'Was sie zerstört, explodiert', { boom: 0.2 })]],
+    schall: [[T('Lauter', '+12\u00A0% Schaden', { dmg: 0.12 }), T('Weiter Hall', '+12\u00A0% Reichweite', { range: 0.12 })], [T('Wucht', 'Wirft 30\u00A0% weiter zurück', { stoss: 0.3 }), T('Betäubung', '15\u00A0% Chance zu lähmen', { stun: 0.15 })], [T('Schneller Takt', '+25\u00A0% Tempo', { rate: 0.25 }), T('Kälte\u00ADschock', '+40\u00A0% Schaden gegen Gebremste', { kalt: 0.4 })]]
   };
 
   /* ---------- Lacke: nur Aussehen. Farben h Haupt, l hell, d dunkel, g Leuchten; der Akzent kommt vom Turm selbst (models.js) ---------- */
@@ -129,8 +131,8 @@
     return TD.mix(rang, ...q.tal.map((w, i) => w == null ? null : TD.TALENTE[kind][i][w].e), ...q.mod.map(([id, r]) => TD.modulWirkung(id, r, kind)));
   };
   // Dieselben Effekte in Worten, für die Zeile im Hangar
-  const WORT = { dmg: '+# Schaden', rate: '+# Tempo', range: '+# Reichweite', splash: '+# Umkreis', crit: '+# kritisch', double: '# Doppelschuss', multi: '+1 Ziel', chain: '+2 Sprünge', burn: '# Brand', kalt: '+# gegen Gebremste', boss: '+# gegen Bosse', air: '+# gegen Flieger', pierce: 'bricht Schilde', shred: '# Panzerbruch', boom: '# Todesknall', execute: 'zerstört unter # Leben', stun: '# Lähmung', frost: 'bremst um #', slow: '+# Bremse', vuln: '+# Schaden an Gebremsten', sight: 'enttarnt', haste: 'Nachbarn +# Tempo', dmgBuff: 'Nachbarn +# Schaden', bountyAura: '+# Energie von Besiegten', cost: '# günstiger' };
-  const MEHR = { hangar: '+1 Drohne', miner: '+3 Minen', rakete: '+1 Torpedo', laser: '+1 Strahl' };
+  const WORT = { dmg: '+# Schaden', rate: '+# Tempo', range: '+# Reichweite', splash: '+# Umkreis', crit: '+# kritisch', double: '# Doppelschuss', multi: '+1 Ziel', chain: '+2 Sprünge', burn: '# Brand', kalt: '+# gegen Gebremste', boss: '+# gegen Bosse', air: '+# gegen Flieger', pierce: 'bricht Schilde', shred: '# Panzerbruch', boom: '# Todesknall', execute: 'zerstört unter # Leben', stun: '# Lähmung', stoss: '+# Rückstoß', frost: 'bremst um #', slow: '+# Bremse', vuln: '+# Schaden an Gebremsten', sight: 'enttarnt', haste: 'Nachbarn +# Tempo', dmgBuff: 'Nachbarn +# Schaden', bountyAura: '+# Energie von Besiegten', cost: '# günstiger' };
+  const MEHR = { hangar: '+1 Drohne', miner: '+3 Minen', rakete: '+1 Torpedo', laser: '+1 Strahl', klinge: '+1 Scheibe' };
   M.wirktText = (kind, e) => Object.keys(WORT).filter(k => e[k] > 0.0005).map(k => (k === 'multi' && MEHR[kind] || WORT[k]).replace('#', String(Math.round(e[k] * 1000) / 10).replace('.', ',') + '\u00A0%').replace(/ /g, '\u00A0')).join(', ');
   M.gear = function (ruest) {
     const o = {}; for (const kind in ruest) o[kind] = M.wirkung(kind, ruest[kind]);

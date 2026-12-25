@@ -83,7 +83,7 @@
     if (view.verloren) { // Grafikspeicher entzogen: Kampf anhalten, notfalls Neuladen anbieten
       if (!grafikWeg) app.pauseMenu(); if ((grafikWeg += dt) > 6 && !app.gemeldet) { app.gemeldet = true; root.ladeFehler('Dein Gerät hat die 3D-Grafik beendet. Dein Stand ist gesichert, lade die Seite neu.'); } return ui.tick(dt);
     }
-    grafikWeg = 0; ui.vorBild(dt); if (app.screen === 'kampf' && app.game && !app.paused) schritt(dt); if (app.game) meldungen(app.game);
+    grafikWeg = 0; ui.vorBild(dt); if (app.screen === 'kampf' && app.game && !app.paused && view.bereit()) schritt(dt); if (app.game) meldungen(app.game);
     view.frame(app.paused ? 0 : dt * (szene === 'kampf' ? view.tempo * ui.zeitlupe(true) : 1)); ui.tick(dt);
   }
 

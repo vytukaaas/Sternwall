@@ -82,10 +82,10 @@
   const WERTE = {
     dmg: s => ['Schaden', zahl(s.dmg) + (s.multi > 1 ? ' ×' + s.multi : '')], dps: s => ['Schaden/s', zahl(s.dps) + (s.beams > 1 ? ' ×' + s.beams : '')], dpsMax: s => ['Aufgeheizt', zahl(s.dpsMax)], rate: s => ['Schuss/s', zahl(s.rate)],
     range: s => ['Reichweite', s.range > 50 ? 'überall' : nf[1].format(s.range)], splash: s => ['Umkreis', nf[2].format(s.splash)], chain: s => ['Sprünge', String(s.chain)], slow: s => ['Bremst', pct(s.slow)], haste: s => ['Tempo', '+' + pct(s.haste)],
-    drohnen: s => ['Drohnen', String(s.drohnen)], vorrat: s => ['Minen', String(s.vorrat)], sog: s => ['Sog', nf[1].format(s.sog)], dauer: s => ['Hält', nf[1].format(s.dauer) + ' s'], proSek: s => ['Schaden/s', zahl(s.dmg * s.rate)], burn: s => ['Brennt nach', pct(s.burn)]
+    drohnen: s => ['Drohnen', String(s.drohnen)], vorrat: s => ['Minen', String(s.vorrat)], sog: s => ['Sog', nf[1].format(s.sog)], dauer: s => ['Hält', nf[1].format(s.dauer) + ' s'], proSek: s => ['Schaden/s', zahl(s.dmg * s.rate)], wurf: s => ['Schaden', zahl(s.dmg * s.dauer) + (s.multi > 1 ? ' ×' + s.multi : '')], stoss: s => ['Rückstoß', nf[1].format(s.stoss)], burn: s => ['Brennt nach', pct(s.burn)]
   };
-  const SPALTEN = { puls: ['dmg', 'rate', 'range'], moerser: ['dmg', 'splash', 'range'], anker: ['slow', 'range'], nova: ['dmg', 'rate', 'range'], laser: ['dps', 'dpsMax', 'range'], rakete: ['dmg', 'rate', 'range'], tesla: ['dmg', 'chain', 'range'], relais: ['haste', 'range'], brenner: ['proSek', 'range', 'burn'], hangar: ['dmg', 'drohnen', 'range'], miner: ['dmg', 'vorrat', 'range'], gravi: ['sog', 'dauer', 'range'] };
-  const werte = (kind, s) => (SPALTEN[kind] || ['dmg', 'rate', 'range']).filter(k => s[k] || k === 'proSek').map(k => WERTE[k](s));
+  const SPALTEN = { puls: ['dmg', 'rate', 'range'], moerser: ['dmg', 'splash', 'range'], anker: ['slow', 'range'], nova: ['dmg', 'rate', 'range'], laser: ['dps', 'dpsMax', 'range'], rakete: ['dmg', 'rate', 'range'], tesla: ['dmg', 'chain', 'range'], relais: ['haste', 'range'], brenner: ['proSek', 'range', 'burn'], hangar: ['dmg', 'drohnen', 'range'], miner: ['dmg', 'vorrat', 'range'], gravi: ['sog', 'dauer', 'range'], klinge: ['wurf', 'rate', 'range'], schall: ['dmg', 'stoss', 'range'] };
+  const werte = (kind, s) => (SPALTEN[kind] || ['dmg', 'rate', 'range']).filter(k => s[k] || k === 'proSek' || k === 'wurf').map(k => WERTE[k](s));
   const werteZeile = (kind, s) => h('dl', { class: 'werte' }, werte(kind, s).map(([n, w]) => h('div', null, h('dt', null, n), h('dd', null, w))));
   const knopf = (cls, tap, attrs, ...kids) => h('button', Object.assign({ type: 'button', class: cls, onclick: tap }, attrs), kids);
   Object.assign(U, { h, put, flag, stil, nf, zahl, kurz, pct, dauer, icon, sterne, werte, werteZeile, knopf, ruckeln: el => { el.classList.remove('ruckelt'); void el.offsetWidth; el.classList.add('ruckelt'); } });
@@ -120,22 +120,22 @@
     const vorhang = h('div', { class: 'vorhang', 'aria-hidden': 'true' }, h('b'), h('span')), meldung = h('div', { class: 'meldung', role: 'status', 'aria-live': 'polite' });
     const hud = TD.createHud(app, ui); wurzel.append(seite, hud.el, schicht, pfeil, vorhang, meldung);
     ui.sektor = () => sektorId;
-    ui.farben = function (id) { sektorId = id; const f = TD.SECTORS[id].farbe, s = document.documentElement.style; for (const k in f) s.setProperty('--' + k, f[k]); V().sektor(id); };
+    ui.farben = function (id) { if (sektorId === id && ui.farben.an) return; ui.farben.an = true; sektorId = id; const f = TD.SECTORS[id].farbe, s = document.documentElement.style; for (const k in f) s.setProperty('--' + k, f[k]); V().sektor(id); };
     let meldeUhr = 0;
     ui.vorzeichnen = an => { if (an && !meldung.classList.contains('da')) { meldung.textContent = 'Welle geschafft 1234567890'; meldung.classList.add('probe'); } else meldung.classList.remove('probe'); };
     ui.toast = function (text, art, ms) { meldung.textContent = text; meldung.className = 'meldung da' + (art ? ' ' + art : ''); clearTimeout(meldeUhr); meldeUhr = setTimeout(() => meldung.classList.remove('da'), ms || 2000); };
     let vorhangLauf = 0;
     ui.vorhang = function (name, sub, fn) {
       const nr = ++vorhangLauf; put(vorhang.firstChild, name || ''); put(vorhang.lastChild, sub || ''); vorhang.classList.add('zu');
-      setTimeout(() => { try { fn(); } finally { setTimeout(() => { if (nr === vorhangLauf) vorhang.classList.remove('zu'); }, name ? 700 : 80); } }, ruhig ? 40 : 230);
+      setTimeout(() => { try { fn(); } finally { const auf = () => { if (nr !== vorhangLauf) return; if (V().bereit()) vorhang.classList.remove('zu'); else setTimeout(auf, 50); }; setTimeout(auf, name ? 700 : 80); } }, ruhig ? 40 : 230);
     };
 
     /* ---------- Dialog: liegt unten, daneben tippen schließt ---------- */
     let dialog = null; // { zu: was beim Schließen passiert }
     ui.dialog = function (titel, inhalt, zu) {
-      dialog = { zu }; schicht.replaceChildren(h('section', { class: 'tafel', role: 'dialog', 'aria-label': titel, 'data-rollt': true }, titel && h('h2', null, titel), inhalt)); schicht.hidden = false; return schicht.firstChild;
+      dialog = { zu }; schicht.classList.remove('blass'); schicht.replaceChildren(h('section', { class: 'tafel', role: 'dialog', 'aria-modal': 'true', 'aria-label': titel, 'data-rollt': true }, titel && h('header', null, h('h2', null, titel), knopf('rund klein leise', dialogZu, { 'aria-label': 'Schließen' }, icon('zu'))), inhalt)); schicht.hidden = false; return schicht.firstChild;
     };
-    ui.dialogWeg = function () { dialog = null; schicht.hidden = true; schicht.replaceChildren(); };
+    ui.dialogWeg = function () { if (!dialog) return; dialog = null; schicht.classList.add('blass'); setTimeout(() => { if (!dialog) { schicht.hidden = true; schicht.replaceChildren(); schicht.classList.remove('blass'); } }, 170); };
     const dialogZu = () => { const d = dialog; ui.dialogWeg(); if (d && d.zu) d.zu(); };
     schicht.addEventListener('click', e => { if (e.target === schicht) dialogZu(); });
 
@@ -152,10 +152,10 @@
     };
     addEventListener('keydown', e => { if (e.key === 'Escape') ui.zurueck(); });
     // Nach rechts wischen: Die Seite folgt dem Finger
-    let w = null; const ziel = () => dialog ? schicht.firstChild : app.screen === 'kampf' ? null : unter || app.screen !== 'heim' ? seite : null;
+    const RAND = 26; let w = null; const ziel = () => dialog ? schicht.firstChild : app.screen === 'kampf' ? null : unter || app.screen !== 'heim' ? seite : null;
     ui.wischZeigen = (dx, y) => { const k = TD.clamp(dx / 90, 0, 1); pfeil.style.transform = `translate(${-54 + 66 * k}px, ${y - 24}px)`; pfeil.style.opacity = k; flag(pfeil, 'reif', dx > 80); };
     ui.wischEnde = () => { pfeil.style.opacity = 0; flag(pfeil, 'reif', false); };
-    wurzel.addEventListener('pointerdown', e => { const z = ziel(); if (!z || w || (e.target.closest && e.target.closest('textarea'))) return; w = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), el: z, an: false }; });
+    wurzel.addEventListener('pointerdown', e => { const z = ziel(); if (!z || w || (e.target.closest && e.target.closest('textarea')) || (!dialog && e.clientX > RAND && e.target.closest && e.target.closest('.wischt, .streifen'))) return; w = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), el: z, an: false }; });
     addEventListener('pointermove', e => {
       if (!w || e.pointerId !== w.id) return; const dx = e.clientX - w.x, dy = e.clientY - w.y;
       if (!w.an) { if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { w = null; return; } if (dx < 14 || dx < Math.abs(dy) * 1.4) return; w.an = true; w.el.style.transition = 'none'; try { wurzel.setPointerCapture(w.id); } catch (x) { /* Finger schon weg */ } }
@@ -169,15 +169,38 @@
     addEventListener('pointerup', wischZu(true)); addEventListener('pointercancel', wischZu(false));
     wurzel.addEventListener('click', e => { if (performance.now() - klickWeg < 120) { e.stopPropagation(); e.preventDefault(); } }, true);
 
-    /* ---------- Bausteine der Seiten ---------- */
+    /* ---------- Bausteine der Seiten ----------
+       Seiten bleiben beim Umschalten stehen: form merkt sich ihre Teile, getauscht wird nur, was sich ändert. So springt und bricht nichts um. */
+    let form = null; const blende = ruhig ? 10 : 240;
     const pfeilKnopf = () => knopf('rund zurueck', () => ui.zurueck(), { 'aria-label': 'Zurück' }, icon('zurueck'));
-    const blatt = (...k) => h('div', { class: 'blatt', 'data-rollt': true }, k);
-    const stufenWahl = (L, an, tap) => h('div', { class: 'stufen' }, L.map(q => knopf(q.id === an ? 'an' : '', () => tap(q.id), { disabled: q.zu, 'aria-pressed': String(q.id === an) }, q.zu && icon('schloss'), h('span', null, q.name), q.unten)));
-    function zeigen(screen, ...kids) { seite.className = 'seite ' + screen; seite.replaceChildren(...kids.flat().filter(Boolean)); }
-    const teamZeile = () => knopf('team' + (P().deck.length > 6 ? ' viele' : ''), () => geh('tuerme'), { 'aria-label': 'Türme ansehen' }, P().deck.slice(-7).map(k => U.bild('tower', k, 1, null, 44)), h('span', null, P().deck.length + ' von ' + TD.TOWER_ORDER.length + ' Türmen'), icon('vor'));
-    // Was der Sieg bringt: ein neuer Turm
-    const beute = nr => { const k = TD.LEVEL[nr - 1].frei; return k && !M.hat(P(), k) && h('div', { class: 'kommt' }, U.bild('tower', k, 1, null, 48), h('p', null, h('b', null, 'Neuer Turm: ' + TD.TOWERS[k].name), 'Gehört dir nach dem Sieg.')); };
-    const kraftZeile = () => knopf('team kraftteam', () => geh('kraefte'), { 'aria-label': 'Superkräfte wählen' }, P().kraft.wahl.map(id => icon(id)), h('span', null, 'Superkräfte'), icon('vor'));
+    const stufenWahl = (L, an, tap) => h('div', { class: 'stufen' }, L.map(q => knopf(q.id === an ? 'an' : '', () => tap(q.id), { disabled: q.zu, 'aria-pressed': String(q.id === an) }, h('span', null, q.name))));
+    function zeigen(screen, ...kids) { seite.className = 'seite ' + screen; form = null; seite.replaceChildren(...kids.flat().filter(Boolean)); }
+    // Freie Fläche über der Welt: daneben tippen geht zurück; seitlich wischen blättert oder dreht
+    function freiraum(o) {
+      o = o || {}; const el = h('div', { class: 'freiraum' + (o.wisch || o.zug ? ' wischt' : ''), 'aria-hidden': 'true' }); let f = null;
+      const aus = ok => e => { if (!f || e.pointerId !== f.id) return; const q = f, dx = e.clientX - q.x; f = null; if (q.an) { if (o.wisch) { V().schieben(null); const v = Math.abs(dx) / Math.max(1, performance.now() - q.t); if (ok && (Math.abs(dx) > 46 || (v > 0.4 && Math.abs(dx) > 18))) o.wisch(dx < 0 ? 1 : -1); } if (o.los) o.los(); return; } if (ok && !w?.an && Math.hypot(dx, e.clientY - q.y) < 12) (o.tap || (() => ui.zurueck()))(e); };
+      el.addEventListener('pointerdown', e => { if (e.button || !e.isPrimary) return; // ein neuer erster Finger ersetzt einen, dessen Ende das Randwischen geschluckt hat
+        f = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, t: performance.now(), an: false, rand: e.clientX <= RAND }; });
+      el.addEventListener('pointermove', e => { if (!f || e.pointerId !== f.id || f.rand || !(o.wisch || o.zug)) return; const dx = e.clientX - f.x; if (!f.an) { if (Math.abs(dx) < 9 || Math.abs(dx) < Math.abs(e.clientY - f.y)) return; f.an = true; f.lx = e.clientX; try { el.setPointerCapture(f.id); } catch (x) { /* Finger schon weg */ } } if (o.zug) o.zug(e.clientX - f.lx); else V().schieben(dx); f.lx = e.clientX; });
+      el.addEventListener('pointerup', aus(true)); el.addEventListener('pointercancel', aus(false)); return el;
+    }
+    // Text oder Teile mit kurzer Schiebeblende tauschen; richt 1 = Neues kommt von rechts
+    function tausch(el, was, richt, schluessel) {
+      const k = schluessel != null ? schluessel : typeof was === 'string' ? was : null; if (k != null && el._k === k) return; el._k = k; const alt = [...el.children], neu = h('span', { class: 'innen' + (alt.length ? ' rein1' : '') }, was); el.style.setProperty('--d', richt < 0 ? -1 : 1); if (el.tagName === 'H1' && was.length > 15) neu.style.fontSize = was.length > 19 ? '.76em' : '.88em';
+      for (const q of alt) { if (q.classList.contains('geht')) { q.remove(); continue; } q.className = 'innen geht'; q.setAttribute('aria-hidden', 'true'); setTimeout(() => q.remove(), blende); } el.append(neu);
+    }
+    const tauscher = (tag, cls) => h(tag, { class: 'tausch ' + (cls || '') });
+    /* Auswahlleiste mit gleitender Markierung: L = [{ id, kids, cls, style, name }]. setz(id) lässt sie gleiten und rollt den Punkt in die Mitte */
+    function streifen(cls, L, tap) {
+      const marke = h('i', { class: 'marker', 'aria-hidden': 'true' }), T = new Map(), reihe = h('div', { class: 'schiene' }, marke, L.map(q => { const b = knopf('punkt ' + (q.cls || ''), () => tap(q.id), { 'aria-label': q.name, style: q.style }, q.kids); T.set(q.id, b); return b; })), el = h('div', { class: 'streifen ' + cls, 'data-rollt': true }, reihe); let an = null;
+      return { el, T, setz(id, sofort) { const b = T.get(id); if (!b) return; if (an && an !== b) { an.classList.remove('an'); an.removeAttribute('aria-current'); } an = b; b.classList.add('an'); b.setAttribute('aria-current', 'true'); const x = b.offsetLeft, br = b.offsetWidth; if (!br) return; marke.style.transition = sofort ? 'none' : ''; marke.style.width = br + 'px'; marke.style.transform = `translateX(${x}px)`; marke.style.cssText += ';' + (b.style.cssText || ''); if (sofort) void marke.offsetWidth; if (el.scrollWidth > el.clientWidth + 1) el.scrollTo({ left: x - (el.clientWidth - br) / 2, behavior: sofort || ruhig ? 'auto' : 'smooth' }); } };
+    }
+    const huepfen = el => { el.classList.remove('huepft'); void el.offsetWidth; el.classList.add('huepft'); };
+    let losUhr = 0; const kampfLos = ziel => kampfFrage(() => { V().abheben(); clearTimeout(losUhr); losUhr = setTimeout(() => app.starten(ziel), ruhig ? 0 : 280); }); // Zurück oder ein anderes Level bricht noch ab
+    const bord = () => { const p = P(); return M.tuerme(p).length > 3 ? h('div', { class: 'bord' }, knopf('rund klein' + (M.hangarNeu(p) ? ' neu' : ''), () => geh('tuerme'), { 'aria-label': 'Türme' }, icon('turm')), knopf('rund klein', () => geh('kraefte'), { 'aria-label': 'Superkräfte' }, icon('orbital'))) : null; };
+    // Umschalter: ein Tippen schaltet weiter, Punkte zeigen, wo man ist
+    function pille(tap) { const name = tauscher('b'), pips = h('span', { class: 'pips' }), el = knopf('knopf gross pille', tap, null, name, pips); return { el, setz(text, n, von, zuAb, richt) { tausch(name, text, richt); pips.replaceChildren(...Array.from({ length: von }, (_, i) => i >= zuAb ? icon('schloss') : h('i', { class: i === n ? 'an' : '' }))); el.setAttribute('aria-label', text + ', antippen zum Wechseln'); } }; }
+    function losKnopf() { const t = tauscher('span'), el = knopf('knopf haupt gross los1', () => el._tap && el._tap(), null, t); return { el, setz(auf, text, tap) { el._tap = tap; el.classList.toggle('zu', !auf); tausch(t, auf ? 'Los' : [icon('schloss'), text], 1, auf ? 'los' : text); } }; }
 
     /* ---------- Hangar: Bausteine ---------- */
     const view_optik = () => V().optikSetzen(M.optiken(P()));
@@ -186,30 +209,54 @@
     function modulWahl(kind, i, voll) {
       const p = P(), jetzt = M.turmStand(p, kind).mod, k = TD.KLASSEN[TD.klasseVon(kind)];
       ui.dialog(i + 1 + '. Modulplatz', [h('div', { class: 'wahlliste' }, TD.moduleFuer(kind).map(id => { const q = p.modul[id], wo = jetzt.indexOf(id); return knopf('wahl' + (wo === i ? ' an' : ''), () => { if (!q) return ui.toast('Noch nicht gefunden. Module bekommst du für Siege.'); if (wo === i) return ui.dialogWeg(); M.modulSetzen(p, kind, i, id); ui.dialogWeg(); voll(() => V().halle('einsetzen', kind, i, TD.SELTEN[q.r].farbe))(); }, { style: `--z:${TD.SELTEN[q ? q.r : 0].farbe};--k:${k.farbe}`, 'aria-disabled': String(!q) }, icon(q ? id : 'schloss'), h('p', null, h('b', null, TD.MODULE[id].name, q && h('em', null, TD.SELTEN[q.r].name)), q ? TD.modulText(id, q.r) : 'Noch nicht gefunden'), wo >= 0 && h('small', null, wo === i ? 'Drin' : 'Platz ' + (wo + 1))); })),
-        h('p', { class: 'fein' }, `${k.name}-Module passen in ${k.tuerme.map(t => TD.TOWERS[t].mini).join(', ').replace(/, ([^,]*)$/, ' und $1')}, auch in alle zugleich.`), h('div', { class: 'fuss' }, knopf('rund zurueck', dialogZu, { 'aria-label': 'Schließen' }, icon('zurueck')), jetzt[i] && knopf('knopf gross', () => { M.modulSetzen(p, kind, i, null); ui.dialogWeg(); voll()(); }, null, 'Herausnehmen'))]);
+        jetzt[i] && h('div', { class: 'fuss' }, knopf('knopf gross', () => { M.modulSetzen(p, kind, i, null); ui.dialogWeg(); voll()(); }, null, 'Herausnehmen'))]);
     }
     function talentWahl(kind, i, voll) {
       const p = P(), an = M.turmStand(p, kind).tal[i];
-      ui.dialog(i + 1 + '. Talent', [h('div', { class: 'wahlliste' }, TD.TALENTE[kind][i].map((q, w) => knopf('wahl talent' + (an === w ? ' an' : ''), () => { M.talentWaehlen(p, kind, i, w); ui.dialogWeg(); voll(() => V().halle('impuls', kind, '#FFD66B'))(); }, null, icon(an === w ? 'haken2' : 'plus'), h('p', null, h('b', null, q.name), q.desc)))), h('p', { class: 'fein' }, 'Du kannst jederzeit wechseln.'), h('div', { class: 'fuss' }, knopf('rund zurueck', dialogZu, { 'aria-label': 'Schließen' }, icon('zurueck')))]);
+      ui.dialog(i + 1 + '. Talent', [h('div', { class: 'wahlliste' }, TD.TALENTE[kind][i].map((q, w) => knopf('wahl talent' + (an === w ? ' an' : ''), () => { M.talentWaehlen(p, kind, i, w); ui.dialogWeg(); voll(() => V().halle('impuls', kind, '#FFD66B'))(); }, null, icon(an === w ? 'haken2' : 'plus'), h('p', null, h('b', null, q.name), q.desc))))]);
     }
     function lackWahl(kind, voll) {
       const p = P(), an = M.turmStand(p, kind).lack;
-      ui.dialog('Lack', [h('div', { class: 'lacke' }, TD.LACKE.map((q, i) => { const da = M.platzFrei(p, kind, 'lack', i); return knopf('fach' + (an === i ? ' an' : '') + (da ? '' : ' zu'), () => { if (!da) return ui.toast('Öffnet sich mit Rang ' + M.rangFuer('lack', i)); M.lackWaehlen(p, kind, i); ui.dialogWeg(); voll(() => V().halle('impuls', kind, q.h || '#FFFFFF'))(); }, { 'aria-label': q.name }, U.bild('tower', kind, 2, null, 72, '', M.optik(p, kind, i)), h('small', null, da ? q.name : 'Rang ' + M.rangFuer('lack', i))); })), h('div', { class: 'fuss' }, knopf('rund zurueck', dialogZu, { 'aria-label': 'Schließen' }, icon('zurueck')))]);
+      ui.dialog('Lack', [h('div', { class: 'lacke' }, TD.LACKE.map((q, i) => { const da = M.platzFrei(p, kind, 'lack', i); return knopf('fach' + (an === i ? ' an' : '') + (da ? '' : ' zu'), () => { if (!da) return ui.toast('Öffnet sich mit Rang ' + M.rangFuer('lack', i)); M.lackWaehlen(p, kind, i); ui.dialogWeg(); voll(() => V().halle('impuls', kind, q.h || '#FFFFFF'))(); }, { 'aria-label': q.name }, U.bild('tower', kind, 2, null, 72, '', M.optik(p, kind, i)), h('small', null, da ? q.name : 'Rang ' + M.rangFuer('lack', i))); }))]);
     }
     // Was der Turm im Kampf werden kann
     function wege(kind) {
-      const T = TD.TOWERS[kind]; ui.dialog('Ausbau im Kampf', [h('p', null, T.desc), h('p', { class: 'fein' }, 'Ab Stufe 3 wählst du einen von zwei Wegen:'), h('div', { class: 'wahlliste' }, ['a', 'b'].map(w => h('div', { class: 'wahl weg' }, U.bild('tower', kind, 4, w, 72), h('p', null, h('b', null, T[w].name), T[w].desc)))),
-        h('p', { class: 'fein' }, 'Verbindet sich mit: ' + (TD.COMBO_ORDER.filter(c => TD.COMBOS[c].a === kind || TD.COMBOS[c].b === kind).map(c => TD.TOWERS[TD.COMBOS[c].a === kind ? TD.COMBOS[c].b : TD.COMBOS[c].a].mini + ' (' + TD.COMBOS[c].name + ')').join(', ') || 'allen Türmen')), h('div', { class: 'fuss' }, knopf('rund zurueck', dialogZu, { 'aria-label': 'Schließen' }, icon('zurueck')))]);
+      const p = P(), T = TD.TOWERS[kind], gear = M.hangarOffen(p) && M.hat(p, kind) ? M.wirkung(kind, M.ruestung(p, [kind])[kind] || { rang: 1, tal: [], mod: [] }) : null, wirkt = gear && M.wirktText(kind, gear);
+      ui.dialog(T.name, [werteZeile(kind, TD.towerStats(kind, 1, null, gear)), wirkt && h('p', { class: 'wirkt' }, wirkt), h('div', { class: 'wahlliste' }, ['a', 'b'].map(w => h('div', { class: 'wahl weg' }, U.bild('tower', kind, 4, w, 72), h('p', null, h('b', null, T[w].name), T[w].desc)))),
+        h('p', { class: 'fein' }, 'Verbindet sich mit ' + (TD.COMBO_ORDER.filter(c => TD.COMBOS[c].a === kind || TD.COMBOS[c].b === kind).map(c => TD.TOWERS[TD.COMBOS[c].a === kind ? TD.COMBOS[c].b : TD.COMBOS[c].a].mini).join(', ') || 'allen Türmen'))]);
     }
-    /* Alle 16 Module auf einen Blick: eine Zeile je Farbe, links die Türme, in die sie passen. Der Balken zeigt, wie viele Stücke bis zur nächsten Seltenheit da sind. */
-    function modulTafel(d, um, kopf, fuss) {
-      const p = P(), reif = M.steigbar(p), id = d.modul || reif[0] || TD.MODUL_ORDER.find(k => p.modul[k]) || 'takter', q = p.modul[id], m = TD.MODULE[id], kl = TD.KLASSEN[m.klasse], braucht = q && TD.STUECKE[q.r];
-      V().zeig({ ort: 'aussen', blick: 'weit' });
-      const steig = L => { let hoch = 0; for (const k of L) while (M.verschmelzen(p, k)) hoch = Math.max(hoch, p.modul[k].r); S.touch(); um({ modul: L[0] }, true); const e = seite.querySelector('.modul.an'); if (e) e.classList.add('blitzt'); ui.toast(L.length > 1 ? L.length + ' Module verschmolzen' : TD.MODULE[L[0]].name + ' ist jetzt ' + TD.SELTEN[hoch].name, 'gold'); };
-      zeigen('tuerme buch module', h('div', { class: 'luecke' }), blatt(
-        h('div', { class: 'tafelrolle roll', 'data-rollt': true }, TD.KLASSE_ORDER.map(k => { const K = TD.KLASSEN[k]; return h('section', { style: '--k:' + K.farbe }, h('header', null, h('b', null, K.name), h('span', null, K.tuerme.map(t => U.bild('tower', t, 2, null, 34, M.hat(p, t) ? '' : 'umriss')))), h('div', { class: 'viermal' }, TD.MODUL_ORDER.filter(i => TD.MODULE[i].klasse === k).map(i => { const e = p.modul[i], n = e && TD.STUECKE[e.r]; return knopf('modul' + (i === id ? ' an' : '') + (e ? '' : ' zu') + (M.kannSteigen(p, i) ? ' reif' : ''), () => um({ modul: i }, true), { style: '--z:' + TD.SELTEN[e ? e.r : 0].farbe, 'aria-label': TD.MODULE[i].name }, icon(e ? i : 'schloss'), h('b', null, TD.MODULE[i].name), e && stufenPunkte(e.r), h('small', null, e ? n ? Math.min(e.n, 999) + ' von ' + n : 'Höchste' : 'Fehlt noch'), e && n && h('span', { class: 'balken' }, h('i', { style: `transform:scaleX(${Math.min(1, e.n / n).toFixed(3)})` }))); }))); })),
-        h('div', { class: 'genau', style: `--z:${TD.SELTEN[q ? q.r : 0].farbe}` }, icon(id), h('div', null, h('b', null, m.name, q && h('em', null, TD.SELTEN[q.r].name)), h('p', null, q ? TD.modulText(id, q.r) : 'Noch nicht gefunden. Module bekommst du für Siege.'), q && (braucht ? h('p', { class: 'naechste', style: '--z:' + TD.SELTEN[q.r + 1].farbe }, TD.SELTEN[q.r + 1].name + ': ' + TD.modulText(id, q.r + 1)) : h('p', { class: 'naechste' }, 'Besser geht es nicht.')))),
-        kopf, fuss(braucht && knopf('knopf gross breit' + (q.n >= braucht ? ' haupt' : ''), () => q.n >= braucht ? steig([id]) : ui.toast('Dir fehlen noch ' + (braucht - q.n) + ' Stück'), { 'aria-disabled': String(q.n < braucht) }, h('span', null, 'Verschmelzen', h('small', null, Math.min(q.n, 999) + ' von ' + braucht + ' Stück'))), reif.length > 1 && knopf('knopf haupt gross', () => steig(reif), null, h('span', null, 'Alle', h('small', null, reif.length + ' bereit'))))));
+    /* Die drei Teile des Hangars. Jeder liefert { kids, neu(d, richt, erst) }: kids stehen fest, neu() tauscht nur, was sich ändert. */
+    function turmTeil(um) {
+      const p = P(), auf = M.hangarOffen(p), name = tauscher('h1'), rang = tauscher('span', 'stand2'), info = knopf('rund klein leise', () => wege(daten.kind), { 'aria-label': 'Werte und Ausbau' }, h('b', { class: 'i1' }, 'i')), plaetze = tauscher('div', 'platzreihe');
+      const reihe = streifen('turmreihe', TD.TOWER_ORDER.map(k => { const da = M.hat(p, k); return { id: k, name: TD.TOWERS[k].name, cls: da ? '' : 'zu', style: '--x:' + TD.KLASSEN[TD.klasseVon(k)].farbe, kids: [U.bild('tower', k, 2, null, 46, da ? '' : 'umriss'), !da && icon('schloss')] }; }), kind => um({ kind }));
+      const neu = (d, richt, erst) => {
+        const kind = d.kind, hat = M.hat(p, kind), T = TD.TOWERS[kind], t = p.turm[kind] || { mod: [], tal: [], lack: 0 }, R = M.rang(p, kind), r = hat && auf, kl = TD.KLASSEN[TD.klasseVon(kind)], voll = f => () => { S.touch(); view_optik(); um({}); if (f) f(); };
+        tausch(name, T.name, richt); tausch(rang, r ? h('span', { class: 'rang' }, 'Rang ' + R.rang, h('i', { style: `transform:scaleX(${R.bis ? (R.rest / R.bis).toFixed(3) : 1})` })) : '', richt, r ? kind + R.rang + '/' + R.rest : '-'); info.style.visibility = hat ? '' : 'hidden';
+        const platz = (art, i, zeichen, was, farbe, tap) => { const da = M.platzFrei(p, kind, art, i); return knopf('platz p' + art + (da ? zeichen ? ' voll' : ' leer' : ' zu'), e => { if (da) return tap(); U.ruckeln(e.currentTarget); ui.toast('Öffnet sich mit Rang ' + M.rangFuer(art, i)); }, { style: farbe ? '--z:' + farbe : null, 'aria-label': da ? was || (art === 'modul' ? 'Freier Modulplatz' : 'Talent wählen') : 'Zu bis Rang ' + M.rangFuer(art, i) }, da ? zeichen || icon('plus') : icon('schloss')); };
+        const inhalt = r ? [[0, 1, 2].map(i => { const id = t.mod[i], q = id && p.modul[id]; return platz('modul', i, q && icon(id), q && TD.MODULE[id].name, q && TD.SELTEN[q.r].farbe, () => modulWahl(kind, i, voll)); }), h('i', { class: 'strich' }), [0, 1, 2].map(i => { const w = t.tal[i], q = w != null && TD.TALENTE[kind][i][w]; return platz('talent', i, q && icon('stern'), q && q.name, null, () => talentWahl(kind, i, voll)); }), h('i', { class: 'strich' }), knopf('platz plack', () => lackWahl(kind, voll), { 'aria-label': 'Lack: ' + TD.LACKE[t.lack || 0].name, style: '--h:' + (TD.LACKE[t.lack || 0].h || kl.farbe) }, icon('pinsel'))]
+          : hat ? h('p', { class: 'hinweis1' }, 'Module und Talente gibt es nach Level 3') : knopf('hinweis1 tippt', () => geh('kampagne', { nr: Math.min(M.turmAus(kind), M.naechstes(p)) }), null, icon('schloss'), 'Kommt mit Level ' + M.turmAus(kind), icon('vor'));
+        tausch(plaetze, inhalt, richt, [kind, r, t.mod, t.tal, t.lack, R.rang].join()); for (const k of TD.TOWER_ORDER) reihe.T.get(k).classList.toggle('neu', M.hat(p, k) && auf && (M.talentOffen(p, k) || M.modulLeer(p, k))); reihe.setz(kind, erst);
+      };
+      return { kids: [h('div', { class: 'kopf' }, name, rang, info), plaetze, reihe.el], neu };
+    }
+    // Module: eine Farbe auf einmal. Was ein Modul bewirkt, steht in einer Zeile unter dem Namen.
+    function modulTeil(um) {
+      const p = P(), name = tauscher('h1'), art = tauscher('span', 'stand2'), text = tauscher('div', 'satz'), tat = h('div', { class: 'tat1' }), acht = tauscher('div', 'viermal'), kl0 = TD.KLASSE_ORDER.map(k => ({ id: k, name: TD.KLASSEN[k].name, style: '--x:' + TD.KLASSEN[k].farbe, kids: h('i') }));
+      const farben = streifen('farben', kl0, k => um({ kind: TD.klasseVon(daten.kind) === k ? daten.kind : TD.KLASSEN[k].tuerme.find(t => M.hat(p, t)) || TD.KLASSEN[k].tuerme[0], modul: null }));
+      const steig = L => { let hoch = 0; for (const k of L) while (M.verschmelzen(p, k)) hoch = Math.max(hoch, p.modul[k].r); S.touch(); um({ modul: L.includes(daten.modul) ? daten.modul : L[0] }); const e = seite.querySelector('.modul.an'); if (e) e.classList.add('blitzt'); V().halle('impuls', daten.kind, TD.SELTEN[hoch].farbe); ui.toast(L.length > 1 ? L.length + ' Module verschmolzen' : TD.MODULE[L[0]].name + ' ist jetzt ' + TD.SELTEN[hoch].name, 'gold'); };
+      const neu = (d, richt, erst) => {
+        const K = TD.klasseVon(d.kind), L = TD.MODUL_ORDER.filter(i => TD.MODULE[i].klasse === K); if (!L.includes(d.modul)) d.modul = L.find(i => M.kannSteigen(p, i)) || L.find(i => p.modul[i]) || L[0]; const id = d.modul, q = p.modul[id], m = TD.MODULE[id], braucht = q && TD.STUECKE[q.r];
+        tausch(name, m.name, richt); tausch(art, q ? h('em', { style: '--z:' + TD.SELTEN[q.r].farbe }, TD.SELTEN[q.r].name) : '', richt, q ? id + q.r : '-'); tausch(text, h('p', null, q ? TD.modulText(id, q.r) : 'Noch nicht gefunden. Module gibt es für Siege.'), richt, id + (q ? q.r : '-')); farben.setz(K, erst);
+        tat.replaceChildren(...[braucht && knopf('knopf klein' + (q.n >= braucht ? ' haupt' : ''), e => { if (q.n >= braucht) return steig([id]); U.ruckeln(e.currentTarget); ui.toast('Dir fehlen noch ' + (braucht - q.n) + ' Stück'); }, { 'aria-disabled': String(q.n < braucht), 'aria-label': 'Verschmelzen' }, icon('doppler'), Math.min(q.n, 999) + '/' + braucht)].filter(Boolean));
+        tausch(acht, L.map(i => { const e = p.modul[i], n = e && TD.STUECKE[e.r]; return knopf('modul' + (i === id ? ' an' : '') + (e ? '' : ' zu') + (M.kannSteigen(p, i) ? ' reif' : ''), () => um({ modul: i }), { style: '--z:' + TD.SELTEN[e ? e.r : 0].farbe, 'aria-label': TD.MODULE[i].name }, icon(e ? i : 'schloss'), e && stufenPunkte(e.r), e && n && h('span', { class: 'balken' }, h('i', { style: `transform:scaleX(${Math.min(1, e.n / n).toFixed(3)})` }))); }), richt, K + JSON.stringify(L.map(i => p.modul[i] || 0)));
+        [...acht.lastChild.children].forEach((b, i) => b.classList.toggle('an', L[i] === id));
+      };
+      return { kids: [h('div', { class: 'kopf' }, name, art, farben.el), h('div', { class: 'textzeile' }, text, tat), acht], neu };
+    }
+    function titanTeil() {
+      const p = P(), genau = id => { const T = TD.TITANEN[id], n = p.titanen[id], kann = M.hat(p, T.a) && M.hat(p, T.b); ui.dialog(n || kann ? T.name : 'Unbekannt', [h('div', { class: 'grossbild', style: '--z:' + T.farbe }, U.bild('tower', id, 1, null, 112, n ? '' : 'umriss')), h('p', null, n ? T.desc : 'Verbinde beide Türme auf Stufe 4, dann verschmelzen sie.')]); };
+      const reihe = h('div', { class: 'streifen titanreihe', 'data-rollt': true }, h('div', { class: 'schiene' }, TD.TITAN_ORDER.map(id => { const T = TD.TITANEN[id], n = p.titanen[id], kann = M.hat(p, T.a) && M.hat(p, T.b); return knopf('titan1' + (n ? '' : ' zu'), () => genau(id), { style: '--z:' + T.farbe, 'aria-label': n || kann ? T.name : 'Unbekannt' }, U.bild('tower', id, 1, null, 92, n ? '' : 'umriss'), h('b', null, n || kann ? T.name : '???'), h('span', { class: 'formel' }, [T.a, T.b].map((k, i) => [i ? h('i', null, '+') : null, M.hat(p, k) ? U.bild('tower', k, 4, 'a', 38) : icon('schloss')]))); })));
+      return { kids: [reihe], neu() {} };
     }
 
     const SEITE = {
@@ -217,7 +264,8 @@
         const p = P(), k = S.kampf, nr = M.naechstes(p), frei = M.sterneFrei(p), kaufbar = TD.ABILITY_ORDER.some(id => M.kraftPreis(id, M.kraftStufe(p, id)) <= frei);
         ui.farben(k ? k.sektor : TD.LEVEL[nr - 1].sektor); V().zeig({ ort: 'aussen', blick: 'heim' });
         const q = k && k.level ? TD.LEVEL[k.level - 1] : null;
-        zeigen('heim', h('h1', { class: 'marke' }, 'Sternwall'), h('div', { class: 'luecke' }),
+        V().vorrat([TD.levelMap(nr)]);
+        zeigen('heim', freiraum({ tap: () => V().tippen() }), h('h1', { class: 'marke' }, 'Sternwall'), h('div', { class: 'luecke durch' }),
           k && knopf('knopf haupt gross', () => app.fortsetzen(), null, icon('spielen'), h('span', null, 'Weiterspielen', h('small', null, (q ? q.name : (k.jagd ? 'Bossjagd ' : 'Endlos ') + TD.SECTORS[k.sektor].name) + (k.save ? ', Welle ' + Math.max(1, k.save.wave || 1) : '')))),
           knopf(k ? 'knopf gross' : 'knopf haupt gross', () => geh('kampagne'), null, icon(k ? 'karte' : 'spielen'), h('span', null, k ? 'Kampagne' : 'Spielen', h('small', null, M.fertig(p) ? M.sterne(p) + ' von ' + TD.LEVEL.length * 9 + ' Sternen' : 'Level ' + nr + ': ' + TD.LEVEL[nr - 1].name))),
           h('div', { class: 'kacheln' },
@@ -228,98 +276,98 @@
             knopf('kachel', () => einstellungen(), null, icon('regler'), 'Optionen')));
       },
 
+      // Levelauswahl: Die Welt ist die Bühne, unten nur eine flache Leiste. Über die Welt wischen blättert.
       kampagne(d) {
-        const p = P(); d = daten = Object.assign({ nr: M.naechstes(p), stufe: 0 }, d); if (!M.stufeOffen(p, d.nr, d.stufe)) d.stufe = 0;
-        const q = TD.LEVEL[d.nr - 1], auf = M.levelOffen(p, d.nr), gegner = [...new Set(q.folge.join(' ').split(' ').concat(q.boss || []))], wetter = Object.values(q.himmel || {}); ui.farben(q.sektor); V().zeig({ ort: 'feld', map: TD.levelMap(d.nr) });
-        const um = o => { daten = Object.assign({}, d, o); SEITE.kampagne(daten); ui.messen(); };
-        zeigen('kampagne', h('div', { class: 'luecke durch' }), blatt(
-          TD.LEVEL.length > 1 && h('div', { class: 'route' }, TD.LEVEL.map((l, i) => { const n = i + 1, o = M.levelOffen(p, n); return knopf('knoten' + (n === d.nr ? ' an' : '') + (o ? '' : ' zu') + (l.boss ? ' boss' : ''), () => um({ nr: n, stufe: 0 }), { 'aria-label': 'Level ' + n + ': ' + l.name }, o ? l.boss ? icon('boss') : h('b', null, String(n)) : icon('schloss'), sterne(M.sterneVon(p, n, 0))); })),
-          h('div', { class: 'titel' }, h('h1', null, q.name), h('p', null, q.text)),
-          h('div', { class: 'gegner' }, h('b', null, q.folge.length + ' Wellen'), gegner.map(e => h('span', { 'aria-label': TD.ENEMIES[e].name }, U.bild('enemy', e, 1, null, 46)))),
-          wetter.length > 0 && h('p', { class: 'fein' }, 'Unterwegs: ' + wetter.map(w => TD.HIMMEL[w].name).join(', ')),
-          beute(d.nr),
-          stufenWahl(TD.STUFEN.map((s, i) => ({ id: i, name: s.name, zu: !M.stufeOffen(p, d.nr, i), unten: M.stufeOffen(p, d.nr, i) && sterne(M.sterneVon(p, d.nr, i)) })), d.stufe, i => um({ stufe: i })),
-          M.tuerme(p).length > 3 && h('div', { class: 'teams' }, teamZeile(), kraftZeile()),
-          h('div', { class: 'fuss' }, pfeilKnopf(), knopf('knopf haupt gross', () => kampfFrage(() => app.starten({ level: d.nr, stufe: d.stufe })), { disabled: !auf }, auf ? 'Los' : 'Erst Level ' + (d.nr - 1) + ' schaffen'))));
+        const p = P(); d = Object.assign({ nr: M.naechstes(p), stufe: 0 }, d); if (!M.stufeOffen(p, d.nr, d.stufe)) d.stufe = 0; const alt = form && form.art === 'kampagne' ? form.d : null, q = TD.LEVEL[d.nr - 1], auf = M.levelOffen(p, d.nr), richt = alt && d.nr < alt.nr ? -1 : 1, n = TD.LEVEL.length; daten = d;
+        if (!alt) {
+          const um = o => { clearTimeout(losUhr); SEITE.kampagne(Object.assign({}, daten, o)); }, F = { art: 'kampagne', name: tauscher('h1'), sterne: h('span', { class: 'sternreihe' }), neu: tauscher('div', 'neuturm') };
+          F.weg = streifen('weg', TD.LEVEL.map((l, i) => { const nr = i + 1, o = M.levelOffen(p, nr), st = M.sterneVon(p, nr, 0); return { id: nr, name: 'Level ' + nr + ': ' + l.name, cls: (o ? '' : 'zu') + (l.boss ? ' boss' : ''), style: `--x:${TD.SECTORS[l.sektor].farbe.a}`, kids: [o ? l.boss ? icon('boss') : h('b', null, String(nr)) : icon('schloss'), h('span', { class: 'pips' }, [0, 1, 2].map(k => h('i', { class: k < st ? 'an' : '' })))] }; }), nr => um({ nr }));
+          F.stufe = pille(() => { const { nr, stufe } = daten; if (M.stufeOffen(p, nr, (stufe + 1) % 3)) return um({ stufe: (stufe + 1) % 3 }); if (stufe) return um({ stufe: 0 }); U.ruckeln(F.stufe.el); ui.toast('Gewinne zuerst auf ' + TD.STUFEN[stufe].name); });
+          F.los = losKnopf(); zeigen('kampagne', freiraum({ wisch: r => { const nr = daten.nr + r; if (nr < 1 || nr > n) return U.ruckeln(F.weg.el); um({ nr }); } }), F.neu, h('div', { class: 'leiste' }, h('div', { class: 'kopf' }, F.name, F.sterne, bord()), F.weg.el, h('div', { class: 'fuss' }, pfeilKnopf(), F.stufe.el, F.los.el))); form = F;
+        }
+        const F = form; F.d = d; ui.farben(q.sektor); V().zeig({ ort: 'feld', map: TD.levelMap(d.nr), seite: richt }); V().vorrat([d.nr + richt, d.nr - richt].filter(i => i >= 1 && i <= n).map(TD.levelMap));
+        tausch(F.name, q.name, richt); if (!alt || alt.nr !== d.nr || alt.stufe !== d.stufe) { F.sterne.replaceChildren(sterne(M.sterneVon(p, d.nr, d.stufe))); huepfen(F.sterne); } F.weg.setz(d.nr, !alt);
+        const k = q.frei && !M.hat(p, q.frei) ? q.frei : null; tausch(F.neu, k ? h('span', { class: 'chip' }, U.bild('tower', k, 1, null, 46), h('span', null, h('small', null, 'Neuer Turm'), h('b', null, TD.TOWERS[k].name))) : '', richt, k || '-');
+        F.stufe.setz(TD.STUFEN[d.stufe].name, d.stufe, 3, [1, 2].find(i => !M.stufeOffen(p, d.nr, i)) || 3, alt && d.stufe < alt.stufe ? -1 : 1);
+        F.los.setz(auf, 'Level ' + (d.nr - 1), auf ? () => kampfLos({ level: d.nr, stufe: d.stufe }) : () => { U.ruckeln(F.los.el); ui.toast('Schaffe zuerst Level ' + (d.nr - 1)); });
       },
 
-      // Endlos und Bossjagd teilen sich eine Seite: oben der Schauplatz, unten die sechs Welten
+      // Endlos und Bossjagd: dieselbe Leiste, statt der Nummern acht Planeten
       endlos(d) {
-        const p = P(), jagd = !!(d && d.jagd), offen = s => jagd ? M.jagdOffen(p, s) : M.endlosOffen(p, s); d = daten = Object.assign({ sektor: TD.SECTOR_ORDER.find(offen) || TD.SECTOR_ORDER[0] }, d, { jagd }); const auf = offen(d.sektor), r = p.endlos[d.sektor], n = p.jagd[d.sektor] || 0;
-        ui.farben(d.sektor); V().zeig({ ort: 'feld', map: TD.endlosOpts(d.sektor, 1).map }); const um = o => { SEITE.endlos(Object.assign({}, d, o)); ui.messen(); }, pokale = k => h('span', { class: 'pokale' }, TD.JAGD_POKALE.map((a, i) => h('span', { class: i < k ? 'an' : '' }, icon('pokal'))));
-        zeigen('endlos', h('div', { class: 'luecke durch' }), blatt(
-          h('div', { class: 'orte' }, TD.SECTOR_ORDER.map(s => { const o = offen(s), f = TD.SECTORS[s].farbe; return knopf('ort' + (s === d.sektor ? ' an' : '') + (o ? '' : ' zu'), () => um({ sektor: s }), { style: `--x:${f.a};--y:${f.f}` }, h('i', { class: 'planet' }), h('span', null, TD.SECTORS[s].name.replace('ldsch', 'l\u00ADdsch').replace('lst', 'l\u00ADst'), jagd && o && pokale(M.pokale(p, s))), !o && icon('schloss')); })),
-          h('div', { class: 'titel' }, h('h1', null, TD.SECTORS[d.sektor].name), h('p', null, !auf ? 'Öffnet sich nach Level ' + (jagd ? TD.JAGD_AB : TD.ENDLOS_AB)[d.sektor] + ' der Kampagne.' : jagd ? n ? `Bisher ${n} von ${TD.JAGD_BOSSE} Bosswellen geschafft. Pokale gibt es für 4, 6 und 8.` : 'Acht Wellen voller Bosse, dafür viel Energie zum Start. Pokale gibt es für 4, 6 und 8 Wellen.' : r ? `Dein Rekord: Welle ${r.welle}, ${kurz(r.besiegt)} besiegt` : 'Halte durch, so lange du kannst.')),
-          M.tuerme(p).length > 3 && h('div', { class: 'teams' }, teamZeile(), kraftZeile()),
-          stufenWahl([{ id: 0, name: 'Endlos' }, { id: 1, name: 'Bossjagd' }], +jagd, i => um({ jagd: !!i })),
-          h('div', { class: 'fuss' }, pfeilKnopf(), knopf('knopf haupt gross', () => kampfFrage(() => app.starten({ sektor: d.sektor, jagd })), { disabled: !auf }, 'Los'))));
+        const p = P(), alt = form && form.art === 'endlos' ? form.d : null, jagd = !!(d && d.jagd), offen = (s, j) => (j == null ? jagd : j) ? M.jagdOffen(p, s) : M.endlosOffen(p, s); d = Object.assign({ sektor: TD.SECTOR_ORDER.find(s => offen(s)) || TD.SECTOR_ORDER[0] }, d, { jagd }); daten = d;
+        const nr = TD.SECTOR_ORDER.indexOf(d.sektor), auf = offen(d.sektor), r = p.endlos[d.sektor], n = TD.SECTOR_ORDER.length, richt = alt && nr < TD.SECTOR_ORDER.indexOf(alt.sektor) ? -1 : 1, karte = i => TD.endlosOpts(TD.SECTOR_ORDER[i], 1).map;
+        if (!alt) {
+          const um = o => { clearTimeout(losUhr); SEITE.endlos(Object.assign({}, daten, o)); }, F = { art: 'endlos', name: tauscher('h1'), stand: tauscher('span', 'stand') };
+          F.weg = streifen('weg welten', TD.SECTOR_ORDER.map(s => { const f = TD.SECTORS[s].farbe; return { id: s, name: TD.SECTORS[s].name, style: `--x:${f.a};--y:${f.f}`, kids: [h('i', { class: 'planet' }), icon('schloss')] }; }), sektor => um({ sektor }));
+          F.stufe = pille(() => um({ jagd: !daten.jagd })); F.los = losKnopf();
+          zeigen('endlos', freiraum({ wisch: r => { const i = TD.SECTOR_ORDER.indexOf(daten.sektor) + r; if (i < 0 || i >= n) return U.ruckeln(F.weg.el); um({ sektor: TD.SECTOR_ORDER[i] }); } }), h('div', { class: 'leiste' }, h('div', { class: 'kopf' }, F.name, F.stand, bord()), F.weg.el, h('div', { class: 'fuss' }, pfeilKnopf(), F.stufe.el, F.los.el))); form = F;
+        }
+        const F = form, erst = 'Level ' + (jagd ? TD.JAGD_AB : TD.ENDLOS_AB)[d.sektor]; F.d = d; for (const s of TD.SECTOR_ORDER) F.weg.T.get(s).classList.toggle('zu', !offen(s));
+        ui.farben(d.sektor); V().zeig({ ort: 'feld', map: karte(nr), seite: richt }); V().vorrat([nr + richt, nr - richt].filter(i => i >= 0 && i < n).map(karte)); tausch(F.name, TD.SECTORS[d.sektor].name, richt); F.weg.setz(d.sektor, !alt);
+        const pok = M.pokale(p, d.sektor); tausch(F.stand, jagd ? h('span', { class: 'pokale' }, TD.JAGD_POKALE.map((a, i) => h('span', { class: i < pok ? 'an' : '' }, icon('pokal')))) : r ? [icon('pokal'), 'Welle ' + r.welle] : '', richt, d.sektor + jagd);
+        F.stufe.setz(jagd ? 'Bossjagd' : 'Endlos', +jagd, 2, 9, jagd ? 1 : -1); F.los.setz(auf, erst, auf ? () => kampfLos({ sektor: d.sektor, jagd }) : () => { U.ruckeln(F.los.el); ui.toast('Öffnet sich nach ' + erst); });
       },
       erfolge() {
         const p = P(), reif = M.erfolgeBereit(p), auf = M.hangarOffen(p); V().zeig({ ort: 'aussen', blick: 'weit' });
-        const holen = L => { const G = {}; for (const id of L) for (let q; (q = M.erfolgHolen(p, id));) { G[q.id] = G[q.id] || { n: 0, neu: false }; G[q.id].n += q.n; G[q.id].neu = G[q.id].neu || q.neu; } S.touch(); const y = seite.querySelector('.roll').scrollTop; SEITE.erfolge(); ui.messen(); seite.querySelector('.roll').scrollTop = y; ui.dialog('Belohnung', [h('div', { class: 'beute' }, Object.keys(G).map(id => beuteKarte(id, G[id].n, G[id].neu))), h('div', { class: 'fuss' }, knopf('knopf haupt gross', () => ui.dialogWeg(), null, 'Super'))]); };
+        const holen = L => { const G = {}; for (const id of L) for (let q; (q = M.erfolgHolen(p, id));) { G[q.id] = G[q.id] || { n: 0, neu: false }; G[q.id].n += q.n; G[q.id].neu = G[q.id].neu || q.neu; } S.touch(); const y = seite.querySelector('.roll').scrollTop; SEITE.erfolge(); ui.messen(); seite.querySelector('.roll').scrollTop = y; ui.dialog('Belohnung', h('div', { class: 'beute' }, Object.keys(G).map(id => beuteKarte(id, G[id].n, G[id].neu)))); };
         const L = TD.ERFOLG_ORDER.map(id => [id, M.erfolg(p, id)]).sort((a, b) => b[1].bereit - a[1].bereit || a[1].fertig - b[1].fertig);
-        zeigen('tuerme buch erfolge', h('div', { class: 'luecke' }), blatt(h('div', { class: 'titel' }, h('h1', null, 'Erfolge'), h('p', null, auf ? 'Jeder Pokal bringt dir Module.' : 'Belohnungen kannst du nach Level 3 abholen.')),
-          h('div', { class: 'erfolgliste roll', 'data-rollt': true }, L.map(([id, q]) => { const E = TD.ERFOLGE[id], m = TD.MODULE[q.modul]; return knopf('erfolg' + (q.bereit && auf ? ' reif' : '') + (q.fertig ? ' fertig' : ''), () => q.bereit && auf ? holen([id]) : null, { 'aria-label': E.name },
+        zeigen('liste', freiraum(), h('div', { class: 'leiste' }, h('div', { class: 'kopf' }, h('h1', null, 'Erfolge'), h('span', { class: 'stand' }, icon('pokal'), TD.ERFOLG_ORDER.reduce((n, id) => n + M.erfolg(p, id).geholt, 0) + ' von ' + TD.ERFOLG_ORDER.length * 3)),
+          h('div', { class: 'erfolgliste roll', 'data-rollt': true }, L.map(([id, q]) => { const E = TD.ERFOLGE[id], m = TD.MODULE[q.modul]; return knopf('erfolg' + (q.bereit && auf ? ' reif' : '') + (q.fertig ? ' fertig' : ''), () => q.bereit ? auf ? holen([id]) : ui.toast('Belohnungen gibt es nach Level 3') : null, { 'aria-label': E.name },
             h('span', { class: 'pokale' }, [0, 1, 2].map(i => h('span', { class: i < q.geholt ? 'an' : '' }, icon('pokal')))), h('p', null, h('b', null, E.name), q.text, h('span', { class: 'balken' }, h('i', { style: `transform:scaleX(${Math.min(1, q.wert / q.ziel).toFixed(3)})` }))),
-            h('small', null, q.fertig ? 'Fertig' : q.bereit && auf ? 'Abholen' : kurz(Math.min(q.wert, q.ziel)) + ' von ' + kurz(q.ziel), !q.fertig && h('span', { class: 'lohn', style: '--z:' + TD.KLASSEN[m.klasse].farbe }, q.lohn + '×', icon(q.modul)))); })),
-          h('div', { class: 'fuss' }, pfeilKnopf(), reif.length > 0 && knopf('knopf haupt gross', () => holen(reif), null, reif.length > 1 ? 'Alle abholen' : 'Abholen'))));
+            h('small', null, q.fertig ? 'Fertig' : q.bereit && auf ? 'Abholen' : kurz(Math.min(q.wert, q.ziel)) + ' / ' + kurz(q.ziel), !q.fertig && h('span', { class: 'lohn', style: '--z:' + TD.KLASSEN[m.klasse].farbe }, q.lohn + '×', icon(q.modul)))); })),
+          h('div', { class: 'fuss' }, pfeilKnopf(), reif.length > 0 && auf && knopf('knopf haupt gross', () => holen(reif), null, reif.length > 1 ? 'Alle abholen' : 'Abholen'))));
       },
-      /* Hangar: oben der Turm in der Halle, darunter alles, was man an ihm ändern kann. Drei Reiter: Türme, Module, Titanen. */
+
+      /* Hangar: Alle Türme stehen auf einer Drehbühne. Der Finger dreht sie, die Leiste unten bleibt gleich groß. Drei Reiter: Türme, Module, Titanen. */
       tuerme(d) {
-        const p = P(), auf = M.hangarOffen(p); d = daten = Object.assign({ teil: 'tuerme', kind: p.deck[0], modul: null }, d); const um = (o, roll) => { const q = seite.querySelector('.roll'), y = roll && q ? q.scrollTop : 0; daten = Object.assign({}, d, o); SEITE.tuerme(daten); ui.messen(); const n = seite.querySelector('.roll'); if (y && n) n.scrollTop = y; };
-        const gabe = M.hangarGeschenk(p); if (gabe) { S.touch(); setTimeout(() => ui.dialog('Der Hangar ist offen', [h('p', null, 'Module machen deine Türme stärker. Hier sind die ersten vier, je eins für jede Farbe.'), h('div', { class: 'beute' }, gabe.map(([id, n]) => beuteKarte(id, n))), h('p', { class: 'fein' }, 'Gleiche Stücke verschmelzen zur nächsten Seltenheit. Ein Modul wirkt in allen Türmen seiner Farbe zugleich.'), h('p', { class: 'fein' }, 'Türme sammeln Erfahrung, wenn du sie im Kampf baust. Jeder Rang macht sie stärker und öffnet Plätze.'), h('div', { class: 'fuss' }, knopf('knopf haupt gross', () => ui.dialogWeg(), null, 'Ansehen'))]), 300); }
-        const kopf = stufenWahl([{ id: 'tuerme', name: 'Türme' }, { id: 'module', name: 'Module', zu: !auf }, { id: 'titanen', name: 'Titanen' }], d.teil, teil => um({ teil })), fuss = (...k) => h('div', { class: 'fuss' }, pfeilKnopf(), k);
-        if (auf && d.teil !== 'module' && M.steigbar(p).length) kopf.children[1].classList.add('neu');
-        if (d.teil === 'titanen') {
-          V().zeig({ ort: 'aussen', blick: 'weit' });
-          return zeigen('tuerme buch', h('div', { class: 'luecke' }), blatt(h('div', { class: 'titel' }, h('h1', null, 'Titanen'), h('p', null, 'Zwei verbundene Türme der Stufe 4 verschmelzen zum Titan.')),
-            h('div', { class: 'rezepte roll', 'data-rollt': true }, TD.TITAN_ORDER.map(id => { const T = TD.TITANEN[id], n = p.titanen[id], kann = M.hat(p, T.a) && M.hat(p, T.b); return h('div', { class: 'rezept' + (n ? '' : ' zu'), style: '--z:' + T.farbe }, U.bild('tower', id, 1, null, 92, n ? '' : 'umriss'), h('div', null, h('b', null, n || kann ? T.name : 'Unbekannt'), h('p', null, n ? T.desc : kann ? T.short : 'Du brauchst noch einen neuen Turm.'), h('span', { class: 'formel' }, [T.a, T.b].map((k, i) => [i ? '+' : null, M.hat(p, k) ? U.bild('tower', k, 4, 'a', 38) : icon('schloss'), h('i', null, M.hat(p, k) ? TD.TOWERS[k].mini : 'Level ' + M.turmAus(k))])))); })), kopf, fuss()));
+        const p = P(), auf = M.hangarOffen(p), alt = form && form.art === 'tuerme' ? form.d : null; d = Object.assign({ teil: 'tuerme', kind: p.deck[0], modul: null }, d); if (d.teil === 'module' && !auf) d.teil = 'tuerme'; daten = d; const um = o => SEITE.tuerme(Object.assign({}, daten, o));
+        const gabe = M.hangarGeschenk(p); if (gabe) { S.touch(); setTimeout(() => app.screen === 'tuerme' && ui.dialog('Der Hangar ist offen', [h('div', { class: 'beute' }, gabe.map(([id, n]) => beuteKarte(id, n))), h('p', null, 'Module machen deine Türme stärker. Eins wirkt in allen Türmen seiner Farbe zugleich.'), h('div', { class: 'fuss' }, knopf('knopf haupt gross', () => ui.dialogWeg(), null, 'Ansehen'))]), 300); }
+        if (!alt) {
+          const F = { art: 'tuerme', mitte: h('div', { class: 'mitte1' }), chip: tauscher('div', 'neuturm rechts') };
+          F.teile = streifen('reiter', [{ id: 'tuerme', name: 'Türme', kids: 'Türme' }, { id: 'module', name: 'Module', kids: 'Module', cls: auf ? '' : 'zu' }, { id: 'titanen', name: 'Titanen', kids: 'Titanen' }], teil => teil === 'module' && !auf ? ui.toast('Module gibt es nach Level 3') : um({ teil }));
+          const zuTurm = k => { if (k && k !== daten.kind) um({ kind: k, teil: daten.teil === 'titanen' ? 'tuerme' : daten.teil }); };
+          zeigen('hangar', freiraum({ zug: dx => zuTurm(V().ringZiehen(dx)), los: () => zuTurm(V().ringLos()), tap: e => { const k = V().hallenTreffer(e.clientX, e.clientY); if (!k) return ui.zurueck(); if (k !== daten.kind) zuTurm(k); else if (daten.teil === 'tuerme' && M.hat(p, k)) wege(k); } }), F.chip, h('div', { class: 'leiste' }, F.mitte, h('div', { class: 'fuss' }, pfeilKnopf(), F.teile.el))); form = F;
         }
-        if (d.teil === 'module' && auf) return modulTafel(d, um, kopf, fuss);
-
-        const kind = d.kind, hat = M.hat(p, kind), T = TD.TOWERS[kind], t = p.turm[kind] || { mod: [], tal: [], lack: 0 }, R = M.rang(p, kind), r = hat && auf, gear = r ? M.wirkung(kind, M.ruestung(p, [kind])[kind] || { rang: 1, tal: [], mod: [] }) : null, kl = TD.KLASSEN[TD.klasseVon(kind)];
-        const kerne = k => { const q = p.turm[k] || { mod: [] }; return [0, 1, 2].filter(i => M.platzFrei(p, k, 'modul', i)).map(i => q.mod[i] && p.modul[q.mod[i]] ? TD.SELTEN[p.modul[q.mod[i]].r].farbe : null); };
-        V().zeig({ ort: 'halle', blick: 'turm', wahl: kind, tuerme: TD.TOWER_ORDER.map(k => { const da = M.hat(p, k); return { k, frei: da, lvl: 2, branch: null, opt: da ? M.optik(p, k) : 0, kerne: da && auf ? kerne(k) : [], ruft: da && auf && (M.talentOffen(p, k) || M.modulLeer(p, k)) }; }) });
-        const voll = f => () => { S.touch(); view_optik(); um({}); if (f) f(); }, naechst = R.bis ? TD.leiterText(R.rang + 1) : null;
-        // Ein Platz: belegt, frei oder zu (dann steht der Rang darauf, der ihn öffnet)
-        const platz = (art, i, zeichen, name, farbe, tap) => { const da = M.platzFrei(p, kind, art, i); return knopf('platz p' + art + (da ? zeichen ? ' voll' : ' leer' : ' zu'), () => da ? tap() : ui.toast('Öffnet sich mit Rang ' + M.rangFuer(art, i)), { style: farbe ? '--z:' + farbe : null, 'aria-label': da ? name || (art === 'modul' ? 'Freier Modulplatz' : 'Talent wählen') : 'Zu bis Rang ' + M.rangFuer(art, i) }, h('i', null, da ? zeichen || icon('plus') : icon('schloss')), h('small', null, da ? name || (art === 'modul' ? 'Frei' : 'Wählen') : 'Rang ' + M.rangFuer(art, i))); };
-        const plaetze = r && h('div', { class: 'plaetze' },
-          h('div', { class: 'gruppe', style: '--n:3' }, h('b', null, 'Module'), [0, 1, 2].map(i => { const id = t.mod[i], q = id && p.modul[id]; return platz('modul', i, q && icon(id), q && TD.MODULE[id].name, q && TD.SELTEN[q.r].farbe, () => modulWahl(kind, i, voll)); })),
-          h('div', { class: 'gruppe', style: '--n:3' }, h('b', null, 'Talente'), [0, 1, 2].map(i => { const w = t.tal[i], q = w != null && TD.TALENTE[kind][i][w]; return platz('talent', i, q && icon('haken2'), q && q.name, null, () => talentWahl(kind, i, voll)); })),
-          h('div', { class: 'gruppe', style: '--n:1' }, h('b', null, 'Lack'), knopf('platz plack voll', () => lackWahl(kind, voll), { 'aria-label': 'Lack wählen' }, h('i', { style: '--h:' + (TD.LACKE[t.lack || 0].h || kl.farbe) }), h('small', null, TD.LACKE[t.lack || 0].name))));
-        const leer = r ? M.bestuecken(p, true) : 0;
-        zeigen('tuerme', h('div', { class: 'luecke durch' }), blatt(
-          h('div', { class: 'titel' }, h('h1', null, T.name, r && h('span', { class: 'rang' }, 'Rang ' + R.rang)), r ? h('div', { class: 'leiter' }, h('span', { class: 'balken' }, h('i', { style: `transform:scaleX(${R.bis ? (R.rest / R.bis).toFixed(3) : 1})` })), h('small', null, naechst ? `Noch ${R.bis - R.rest} Erfahrung bis Rang ${R.rang + 1}: ${naechst}` : 'Höchster Rang erreicht')) : h('p', null, hat ? T.desc : 'Kommt mit dem Sieg in Level ' + M.turmAus(kind) + '.')),
-          werteZeile(kind, TD.towerStats(kind, 1, null, gear)), plaetze, gear && M.wirktText(kind, gear) && h('p', { class: 'wirkt' }, M.wirktText(kind, gear)), hat && !auf && h('p', { class: 'fein' }, 'Nach Level 3 öffnen sich hier Module, Talente und Lacke.'),
-          h('div', { class: 'reihe8' }, TD.TOWER_ORDER.map(k => { const da = M.hat(p, k); return knopf('fach' + (k === kind ? ' an' : '') + (da ? ' dabei' : ' zu') + (da && auf && (M.talentOffen(p, k) || M.modulLeer(p, k)) ? ' neu' : ''), () => um({ kind: k }), { 'aria-label': TD.TOWERS[k].name, style: '--k:' + TD.KLASSEN[TD.klasseVon(k)].farbe }, U.bild('tower', k, 2, null, 46, da ? '' : 'umriss'), da ? auf && h('i', null, String(M.rang(p, k).rang)) : icon('schloss')); })), kopf,
-          fuss(hat ? knopf('knopf gross', () => wege(kind), null, 'Ausbau') : knopf('knopf gross', () => geh('kampagne', { nr: Math.min(M.turmAus(kind), M.naechstes(p)) }), null, 'Zur Kampagne'), leer > 0 && knopf('knopf haupt gross', () => { const n = M.bestuecken(p); S.touch(); um({}); V().halle('impuls', kind, kl.farbe); ui.toast('Alle Türme bestückt', 'gold'); }, null, 'Alle bestücken'))));
+        const F = form, kl = TD.klasseVon(d.kind), kerne = k => { const q = p.turm[k] || { mod: [] }; return [0, 1, 2].filter(i => M.platzFrei(p, k, 'modul', i)).map(i => q.mod[i] && p.modul[q.mod[i]] ? TD.SELTEN[p.modul[q.mod[i]].r].farbe : null); };
+        V().zeig({ ort: 'halle', blick: 'turm', wahl: d.kind, tuerme: TD.TOWER_ORDER.map(k => { const da = M.hat(p, k); return { k, frei: da, lvl: 2, branch: null, opt: da ? M.optik(p, k) : 0, kerne: da && auf ? kerne(k) : [], ruft: da && auf && (M.talentOffen(p, k) || M.modulLeer(p, k)), matt: d.teil === 'module' && TD.klasseVon(k) !== kl }; }) });
+        F.d = d; F.teile.setz(d.teil, !alt); F.teile.T.get('module').classList.toggle('neu', auf && d.teil !== 'module' && M.steigbar(p).length > 0);
+        if (!alt || alt.teil !== d.teil) { F.t = { tuerme: turmTeil, module: modulTeil, titanen: titanTeil }[d.teil](um); const vor = ['tuerme', 'module', 'titanen']; F.mitte.style.setProperty('--d', alt && vor.indexOf(d.teil) < vor.indexOf(alt.teil) ? -1 : 1); F.mitte.replaceChildren(...F.t.kids); F.mitte.classList.remove('neu1'); void F.mitte.offsetWidth; if (alt) F.mitte.classList.add('neu1'); }
+        const nr = TD.TOWER_ORDER.indexOf(d.kind), an = alt ? TD.TOWER_ORDER.indexOf(alt.kind) : nr; let richt = nr < an ? -1 : 1; if (Math.abs(nr - an) > TD.TOWER_ORDER.length / 2) richt = -richt; F.t.neu(d, richt, !alt || alt.teil !== d.teil);
+        const leer = auf && d.teil === 'tuerme' ? M.bestuecken(p, true) : 0; tausch(F.chip, leer > 0 ? knopf('chip tippt', () => { M.bestuecken(p); S.touch(); um({}); V().halle('impuls', daten.kind, TD.KLASSEN[TD.klasseVon(daten.kind)].farbe); ui.toast('Alle Türme bestückt', 'gold'); }, null, icon('haken2'), 'Alle bestücken') : '', 1, leer > 0 ? 'ja' : '-');
       },
 
+      // Superkräfte: Symbolreihe, ein Satz, ein Knopf. Der Kreuzer zeigt die passende Anlage.
       kraefte(d) {
-        const p = P(); d = daten = Object.assign({ id: p.kraft.wahl[0] }, d); const n = M.kraftStufe(p, d.id), A = TD.ABILITIES[d.id], pr = M.kraftPreis(d.id, n), frei = M.sterneFrei(p), an = p.kraft.wahl.includes(d.id), um = o => { daten = Object.assign({}, d, o); SEITE.kraefte(daten); ui.messen(); };
-        V().zeig({ ort: 'aussen', blick: 'dock', kraft: A.teil }); const naechste = n === 0 ? null : n === 1 ? A.stufe2[0] : n === 2 ? A.stufe3[0] : null;
-        zeigen('kraefte', h('div', { class: 'luecke durch' }), blatt(h('div', { class: 'titel' }, h('h1', null, A.name, n > 0 && h('span', { class: 'punkte' }, [1, 2, 3].map(i => h('i', { class: i <= n ? 'an' : '' })))), h('p', null, n ? TD.kraft(d.id, n).desc : A.desc), naechste && h('p', { class: 'naechste' }, 'Nächste Stufe: ' + naechste)),
-          h('div', { class: 'reihe4' }, TD.ABILITY_ORDER.map(id => knopf('fach kraftfach' + (id === d.id ? ' an' : '') + (p.kraft.wahl.includes(id) ? ' dabei' : '') + (M.kraftStufe(p, id) ? '' : ' zu'), () => um({ id }), { 'aria-label': TD.ABILITIES[id].name }, icon(id), p.kraft.wahl.includes(id) && icon('haken')))),
-          h('div', { class: 'guthaben' }, icon('stern'), h('b', null, String(frei)), h('span', null, 'Sterne frei. Du bekommst sie in der Kampagne.')),
-          h('div', { class: 'fuss' }, pfeilKnopf(),
-            n > 0 && knopf('knopf gross', () => { if (an) return ui.toast('Schon an Bord'); ui.dialog('Welche Kraft bleibt zu Hause?', h('div', { class: 'reihe5' }, p.kraft.wahl.map(id => knopf('fach gross kraftfach', () => { M.kraftWaehlen(p, d.id, id); S.touch(); ui.dialogWeg(); um({}); }, null, icon(id), h('span', null, TD.ABILITIES[id].name))))); }, null, an ? 'An Bord' : 'An Bord nehmen'),
-            pr < Infinity && knopf('knopf gross' + (pr <= frei ? ' haupt' : ''), () => { if (!M.kraftKaufen(p, d.id)) return ui.toast('Dafür fehlen noch ' + (pr - frei) + ' Sterne', 'nein'); S.touch(); um({}); ui.toast(n ? A.name + ' verbessert' : A.name + ' freigeschaltet', 'gold'); }, { 'aria-disabled': String(pr > frei) }, h('span', { class: 'preisstern' }, n ? 'Verbessern' : 'Freischalten', icon('stern'), String(pr))))));
+        const p = P(), alt = form && form.art === 'kraefte' ? form.d : null; d = Object.assign({ id: p.kraft.wahl[0] }, d); daten = d; const n = M.kraftStufe(p, d.id), A = TD.ABILITIES[d.id], pr = M.kraftPreis(d.id, n), frei = M.sterneFrei(p), an = p.kraft.wahl.includes(d.id), um = o => SEITE.kraefte(Object.assign({}, daten, o)), O = TD.ABILITY_ORDER, richt = alt && O.indexOf(d.id) < O.indexOf(alt.id) ? -1 : 1;
+        if (!alt) {
+          const F = { art: 'kraefte', name: tauscher('h1'), stufe: tauscher('span', 'stand2'), geld: tauscher('span', 'stand'), text: tauscher('div', 'satz'), taten: h('div', { class: 'taten1' }) };
+          F.reihe = streifen('kraftreihe', O.map(id => ({ id, name: TD.ABILITIES[id].name, kids: [icon(id), icon('haken')] })), id => um({ id }));
+          zeigen('kraefte', freiraum({ wisch: r => { const i = O.indexOf(daten.id) + r; if (i < 0 || i >= O.length) return U.ruckeln(F.reihe.el); um({ id: O[i] }); } }), h('div', { class: 'leiste' }, h('div', { class: 'kopf' }, F.name, F.stufe, F.geld), F.text, F.reihe.el, h('div', { class: 'fuss' }, pfeilKnopf(), F.taten))); form = F;
+        }
+        const F = form; F.d = d; V().zeig({ ort: 'aussen', blick: 'dock', kraft: A.teil }); tausch(F.name, A.name, richt); tausch(F.stufe, h('span', { class: 'punkte' }, [1, 2, 3].map(i => h('i', { class: i <= n ? 'an' : '' }))), richt, d.id + n); tausch(F.geld, [icon('stern'), String(frei)], 1, String(frei));
+        const naechste = n === 1 ? A.stufe2[0] : n === 2 ? A.stufe3[0] : null; tausch(F.text, h('p', null, n ? TD.kraft(d.id, n).desc : A.desc, naechste && h('em', null, ' Nächste Stufe: ' + naechste)), richt, d.id + n);
+        for (const id of O) { const b = F.reihe.T.get(id); b.classList.toggle('dabei', p.kraft.wahl.includes(id)); b.classList.toggle('zu', !M.kraftStufe(p, id)); } F.reihe.setz(d.id, !alt);
+        F.taten.replaceChildren(...[
+          n > 0 && knopf('knopf gross' + (an ? ' drin' : ''), () => { if (an) return ui.toast('Schon an Bord'); ui.dialog('Welche Kraft bleibt zu Hause?', h('div', { class: 'reihe5' }, p.kraft.wahl.map(id => knopf('fach gross kraftfach', () => { M.kraftWaehlen(p, d.id, id); S.touch(); ui.dialogWeg(); um({}); }, null, icon(id), h('span', null, TD.ABILITIES[id].name))))); }, null, an ? [icon('haken2'), 'An Bord'] : 'Mitnehmen'),
+          pr < Infinity && knopf('knopf gross' + (pr <= frei ? ' haupt' : ''), e => { if (!M.kraftKaufen(p, d.id)) { U.ruckeln(e.currentTarget); return ui.toast('Dafür fehlen noch ' + (pr - frei) + ' Sterne', 'nein'); } S.touch(); um({}); V().zeig({ ort: 'aussen', blick: 'dock', kraft: A.teil, puls: true }); ui.toast(n ? A.name + ' verbessert' : A.name + ' freigeschaltet', 'gold'); }, { 'aria-disabled': String(pr > frei) }, h('span', { class: 'preisstern' }, n ? 'Verbessern' : 'Freischalten', icon('stern'), String(pr)))].filter(Boolean));
       },
 
       bericht() {
         const b = app.bericht; if (!b) return app.go('heim'); const k = b.kampf, q = k.level && TD.LEVEL[k.level - 1]; ui.farben(k.sektor); V().zeig({ ort: 'aussen', blick: 'heim' }); pfad.length = 0;
-        const weiter = b.sieg && k.level && k.level < TD.LEVEL.length, neues = [];
-        if (b.frei) neues.push(h('div', { class: 'fundstueck' }, U.bild('tower', b.frei, 2, null, 84), h('p', null, h('small', null, 'Neuer Turm'), h('b', null, TD.TOWERS[b.frei].name), TD.TOWERS[b.frei].desc)));
-        for (const id of b.titanNeu) neues.push(h('div', { class: 'fundstueck', style: '--z:' + TD.TITANEN[id].farbe }, U.bild('tower', id, 1, null, 84), h('p', null, h('small', null, 'Titan entdeckt'), h('b', null, TD.TITANEN[id].name), TD.TITANEN[id].desc)));
+        const weiter = b.sieg && k.level && k.level < TD.LEVEL.length, neues = [], ende = b.sieg && k.level === TD.LEVEL.length;
+        if (ende) neues.push(h('div', { class: 'fundstueck klein gold' }, icon('stern'), h('p', null, h('small', null, 'Kampagne geschafft'), h('b', null, 'Das Nest ist zerstört'), k.stufe < 2 ? 'Auf ' + TD.STUFEN[k.stufe + 1].name + ' wartet er mit neuer Kraft.' : 'Mehr geht nicht.')));
+        if (b.frei) neues.push(h('div', { class: 'fundstueck' }, U.bild('tower', b.frei, 2, null, 84), h('p', null, h('small', null, 'Neuer Turm'), h('b', null, TD.TOWERS[b.frei].name))));
+        for (const id of b.titanNeu) neues.push(h('div', { class: 'fundstueck', style: '--z:' + TD.TITANEN[id].farbe }, U.bild('tower', id, 1, null, 84), h('p', null, h('small', null, 'Titan entdeckt'), h('b', null, TD.TITANEN[id].name))));
         if (b.orte.length) neues.push(h('div', { class: 'fundstueck klein' }, icon('endlos'), h('p', null, h('small', null, 'Endlos geöffnet'), h('b', null, b.orte.map(s => TD.SECTORS[s].name).join(', ')))));
-        if (b.hangar) neues.push(h('div', { class: 'fundstueck klein' }, icon('turm'), h('p', null, h('small', null, 'Neu'), h('b', null, 'Der Hangar ist offen'), 'Module, Talente und Lacke für deine Türme.')));
+        if (b.hangar) neues.push(h('div', { class: 'fundstueck klein' }, icon('turm'), h('p', null, h('small', null, 'Neu'), h('b', null, 'Der Hangar ist offen'))));
         if (b.jagden.length) neues.push(h('div', { class: 'fundstueck klein' }, icon('pokal'), h('p', null, h('small', null, 'Bossjagd geöffnet'), h('b', null, b.jagden.map(s => TD.SECTORS[s].name).join(', ')))));
         for (const id of b.erfolge) neues.push(h('div', { class: 'fundstueck klein gold' }, icon('pokal'), h('p', null, h('small', null, 'Erfolg geschafft'), h('b', null, TD.ERFOLGE[id].name))));
         if (b.beute.length) neues.push(h('div', { class: 'beute' }, b.beute.map(q => beuteKarte(q.id, q.n, q.neu))));
         const auf = b.raenge.filter(q => q.nach > q.vor); if (auf.length && M.hangarOffen(P())) neues.push(h('div', { class: 'aufstiege' }, auf.map(q => h('div', null, U.bild('tower', q.kind, 2, null, 46), h('p', null, h('b', null, 'Rang ' + q.nach), TD.leiterText(q.nach))))));
         const hangar = M.hangarNeu(P());
-        zeigen('bericht ' + (b.sieg ? 'sieg' : 'aus'), h('div', { class: 'luecke' }), blatt(
-          h('div', { class: 'titel mitte' }, h('small', null, q ? q.name + ', ' + TD.STUFEN[k.stufe].name : (k.jagd ? 'Bossjagd, ' : 'Endlos, ') + TD.SECTORS[k.sektor].name), h('h1', null, k.jagd && !b.sieg ? b.welle + ' von ' + b.wellen + ' Bosswellen' : b.sieg ? 'Gewonnen' : k.level ? 'Der Kern ist gefallen' : 'Welle ' + b.welle), k.jagd ? h('span', { class: 'pokale gross' }, [0, 1, 2].map(i => h('span', { class: i < b.pokale ? 'an' : '' }, icon('pokal')))) : b.sieg ? sterne(b.sterne, 'gross') : h('p', null, k.level ? `Bis Welle ${b.welle} von ${b.wellen}` : b.rekord ? 'Neuer Rekord' + (b.alt ? ', vorher ' + b.alt : '') : b.alt ? 'Dein Rekord: Welle ' + b.alt : 'Dein Rekord zählt ab der ersten geschafften Welle')),
+        if (weiter) V().vorrat([TD.levelMap(k.level + 1)]);
+        zeigen('bericht ' + (b.sieg ? 'sieg' : 'aus'), freiraum(), h('div', { class: 'leiste' },
+          h('div', { class: 'titel mitte' }, h('small', null, q ? q.name + ', ' + TD.STUFEN[k.stufe].name : (k.jagd ? 'Bossjagd, ' : 'Endlos, ') + TD.SECTORS[k.sektor].name), h('h1', null, k.jagd && !b.sieg ? b.welle + ' von ' + b.wellen + ' Bosswellen' : ende ? 'Der Schwarm ist besiegt' : b.sieg ? 'Gewonnen' : k.level ? 'Der Kern ist gefallen' : 'Welle ' + b.welle), k.jagd ? h('span', { class: 'pokale gross' }, [0, 1, 2].map(i => h('span', { class: i < b.pokale ? 'an' : '' }, icon('pokal')))) : b.sieg ? sterne(b.sterne, 'gross') : h('p', null, k.level ? `Bis Welle ${b.welle} von ${b.wellen}` : b.rekord ? 'Neuer Rekord' + (b.alt ? ', vorher ' + b.alt : '') : b.alt ? 'Dein Rekord: Welle ' + b.alt : '')),
           h('dl', { class: 'werte breit' }, [['Besiegt', kurz(b.besiegt)], ['Zeit', dauer(b.zeit)], ['Längste Kette', String(b.kette || 0)], ['Titanen', String(b.titanen.length)]].map(([n, w]) => h('div', null, h('dt', null, n), h('dd', null, w)))), h('div', { class: 'neuliste', 'data-rollt': true }, neues),
           h('div', { class: 'fuss' }, pfeilKnopf(), hangar && knopf('rund hangar neu', () => { pfad.push(['heim']); app.go('tuerme'); }, { 'aria-label': 'Zum Hangar' }, icon('turm')), knopf('knopf gross' + (weiter ? '' : ' haupt'), () => kampfFrage(app.nochmal), null, 'Nochmal'), weiter && knopf('knopf haupt gross', () => app.go('kampagne', { nr: k.level + 1 }), null, 'Weiter'))));
       }
@@ -327,27 +375,26 @@
     // Ein angefangener Kampf ginge verloren
     function kampfFrage(los) { if (!S.kampf) return los(); ui.dialog('Neuen Kampf starten?', [h('p', null, 'Dein angefangener Kampf geht dabei verloren.'), h('div', { class: 'fuss' }, knopf('knopf gross', () => dialogZu(), null, 'Abbrechen'), knopf('knopf haupt gross', () => { ui.dialogWeg(); los(); }, null, 'Neu starten'))]); }
 
-    ui.frisch = function () { ui.dialogWeg(); unter = null; if (SEITE[app.screen]) { SEITE[app.screen](daten); ui.messen(); } };
+    ui.frisch = function () { ui.dialogWeg(); unter = null; form = null; if (SEITE[app.screen]) { SEITE[app.screen](daten); ui.messen(); } };
     ui.show = function (screen, d) {
-      ui.dialogWeg(); unter = null; daten = d || null; if (screen === 'heim') pfad.length = 0; hud.el.hidden = screen !== 'kampf'; seite.hidden = screen === 'kampf'; seite.style.cssText = '';
+      ui.dialogWeg(); unter = null; form = null; daten = d || null; if (screen === 'heim') pfad.length = 0; hud.el.hidden = screen !== 'kampf'; seite.hidden = screen === 'kampf'; seite.style.cssText = ''; seite['$--lh'] = null; clearTimeout(losUhr);
       if (screen === 'kampf') hud.start(); else { SEITE[screen](d); seite.classList.remove('rein'); void seite.offsetWidth; seite.classList.add('rein'); } ui.messen();
     };
 
     /* ---------- Einstellungen, Pause ---------- */
     const wahlZeile = (name, feld, L) => h('div', { class: 'einstellung' }, h('span', null, name), stufenWahl(L.map(([id, n]) => ({ id, name: n })), S.data.settings[feld], v => { app.setting(feld, v); }));
     let offeneTafel = null;
-    const regler = () => [wahlZeile('Tempo im Kampf', 'speed', [[1, 'Normal'], [1.5, '1,5×'], [2, '2×']]), wahlZeile('Daumen', 'links', [[false, 'Rechts'], [true, 'Links']]), wahlZeile('Effekte', 'effekte', [['voll', 'Voll'], ['ruhig', 'Ruhig']]), wahlZeile('Grafik', 'quality', [['auto', 'Automatisch'], ['hoch', 'Hoch'], ['niedrig', 'Sparsam']]), messwerte];
+    const regler = () => [wahlZeile('Tempo', 'speed', [[1, 'Normal'], [1.5, '1,5×'], [2, '2×']]), wahlZeile('Daumen', 'links', [[false, 'Rechts'], [true, 'Links']]), wahlZeile('Effekte', 'effekte', [['voll', 'Voll'], ['ruhig', 'Ruhig']]), wahlZeile('Grafik', 'quality', [['auto', 'Automatisch'], ['hoch', 'Hoch'], ['niedrig', 'Sparsam']]), messwerte];
     // Echte Werte dieses Geräts: gezeichnete Bildpunkte und Bilder je Sekunde
     const messwerte = h('p', { class: 'messwerte' }); let messUhr = 0;
     function messZeigen(dt) { if ((messUhr += dt) < 0.4 || !messwerte.isConnected) return; messUhr = 0; const q = V().stats; put(messwerte, `Schärfe ${q.breite} × ${q.hoehe} Punkte, zuletzt ${Math.round(app.game ? kampfBilder || q.fps : q.fps)} Bilder je Sekunde`); }
     let kampfBilder = 0;
-    function einstellungen() { offeneTafel = einstellungen; ui.dialog('Optionen', [regler(), knopf('knopf', sicherung, null, 'Fortschritt sichern'), h('div', { class: 'fuss' }, knopf('rund zurueck', dialogZu, { 'aria-label': 'Schließen' }, icon('zurueck')))], () => { offeneTafel = null; }); }
+    function einstellungen() { offeneTafel = einstellungen; ui.dialog('Optionen', [regler(), knopf('knopf', sicherung, null, 'Fortschritt sichern')], () => { offeneTafel = null; }); }
     function sicherung() {
       const code = S.code(), feld = h('textarea', { rows: 3, placeholder: 'Code hier einfügen', 'aria-label': 'Sicherungscode', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
       ui.dialog('Fortschritt sichern', [h('p', null, 'Kopier den Code in deine Notizen. Auf einem anderen Handy fügst du ihn hier wieder ein.'),
         knopf('knopf haupt', async e => { let ok = false; try { await navigator.clipboard.writeText(code); ok = true; } catch (x) { feld.value = code; feld.select(); try { ok = document.execCommand('copy'); } catch (y) { /* von Hand */ } } ui.toast(ok ? 'Code kopiert' : 'Kopier den markierten Text von Hand', ok ? 'gold' : 'nein', 3000); }, null, 'Code kopieren'), feld,
-        knopf('knopf', () => { if (S.einspielen(feld.value)) { ui.dialogWeg(); ui.show('heim'); ui.toast('Fortschritt geladen', 'gold'); } else ui.toast('Der Code stimmt nicht. Kopier ihn vollständig.', 'nein', 3000); }, null, 'Code laden'),
-        h('div', { class: 'fuss' }, knopf('rund zurueck', dialogZu, { 'aria-label': 'Zurück' }, icon('zurueck')))], einstellungen);
+        knopf('knopf', () => { if (S.einspielen(feld.value)) { ui.dialogWeg(); ui.show('heim'); ui.toast('Fortschritt geladen', 'gold'); } else ui.toast('Der Code stimmt nicht. Kopier ihn vollständig.', 'nein', 3000); }, null, 'Code laden')], einstellungen);
     }
     ui.settingsGeaendert = function () { if (offeneTafel && dialog) { const y = schicht.firstChild.scrollTop; offeneTafel(); schicht.firstChild.scrollTop = y; } hud.neu(); ui.messen(); };
     ui.pause = function () {
@@ -361,7 +408,7 @@
     /* ---------- Verbindung zum Ablauf ---------- */
     ui.messen = function () {
       const W = root.innerWidth, H = root.innerHeight, quer = W > H * 1.05 && H < 560; document.documentElement.classList.toggle('quer', quer);
-      if (app.screen === 'kampf') return hud.messen(W, H, quer); const b = seite.querySelector('.blatt, .kacheln'); if (!b) return; const r = b.getBoundingClientRect();
+      if (app.screen === 'kampf') return hud.messen(W, H, quer); const b = seite.querySelector('.leiste, .blatt, .kacheln'); if (!b) return; const r = { top: b.offsetTop, left: b.offsetLeft }; stil(seite, '--lh', Math.round(H - r.top) + 'px');
       if (quer) V().setInsets(8, app.screen === 'heim' ? 0 : W - r.left, 8, 0); else V().setInsets(app.screen === 'heim' ? H * 0.12 : 30, 6, Math.min(H * 0.72, H - r.top + (app.screen === 'heim' ? 150 : 8)), 6);
     };
     ui.vorBild = dt => hud.vorBild(dt);
