@@ -1,7 +1,7 @@
 /* Sternwall – Bedienung im Kampf. Eine Geste für alles: ziehen.
    Karte aufs Feld baut, Turm ziehen versetzt, zwei verbundene Höchststufen aufeinander werden zum Titan, Turm in die Leiste verkauft, Kraft aufs Feld löst aus.
    Tippen geht auch: Karte oder Kraft antippen, dann das Feld. Der Turm läuft dem Finger voraus, damit der Daumen unten bleiben kann.
-   Es gibt kein Raster: g.ziehen liefert zu jeder Fingerstelle den nächsten gültigen Platz, die Ansicht gleitet weich dorthin. */
+   Türme stehen auf Feldern: g.ziehen liefert zu jeder Fingerstelle das nächste freie, die Ansicht gleitet weich dorthin. */
 (function (root) {
   'use strict';
   const TD = root.TD = root.TD || {}, clamp = TD.clamp;
@@ -28,8 +28,8 @@
     /* ---------- Aufbau je Kampf ---------- */
     function start() { setTimeout(vorzeichnen, 60);
       const g = G(); wahl = scharf = z = null; zeit = 1; fundAuf = false; fundWarte = 0; vorNr = ''; welleSumme = g.state === 'welle' ? summe(g.wave) : 0; welleWeg = Math.max(0, welleSumme - g.enemies.length); energieZeigt = g.energy; tippJetzt = null; tippUhr = 0; karte.hidden = info.hidden = funde.hidden = true; zettel.className = 'zettel'; ring.className = 'greifring'; ansage.className = 'ansage'; hand.className = 'hand'; tipp.className = 'tipp'; flag(el, 'zieht', false);
-      karten = g.deck.map(kind => { const p = h('b'), b = h('button', { type: 'button', class: 'karte', 'aria-label': TD.TOWERS[kind].name }, U.bild('tower', kind, 1, null, 62), h('span', null, TD.TOWERS[kind].name), h('em', null, icon('blitz'), p), h('i', { class: 'fuell' })); greifbar(b, () => ({ art: 'karte', karte: kind, el: b })); return { kind, b, p }; });
-      deckBox.replaceChildren(...karten.map(k => k.b)); stil(deckBox, '--n', karten.length);
+      karten = g.deck.map(kind => { const p = h('b'), b = h('button', { type: 'button', class: 'karte', 'aria-label': TD.TOWERS[kind].name }, U.bild('tower', kind, 1, null, 62), h('span', null, TD.TOWERS[kind].mini), h('em', null, icon('blitz'), p), h('i', { class: 'fuell' })); greifbar(b, () => ({ art: 'karte', karte: kind, el: b })); return { kind, b, p }; });
+      deckBox.replaceChildren(...karten.map(k => k.b)); { const zwei = karten.length > 6; stil(deckBox, '--n', zwei ? Math.ceil(karten.length / 2) : karten.length); flag(el, 'zwei', zwei); }
       kraefte = g.bord.map(id => { const s = h('small'), b = h('button', { type: 'button', class: 'kraft', 'aria-label': TD.ABILITIES[id].name }, icon(id), s); greifbar(b, () => ({ art: 'kraft', kraft: id, el: b })); return { id, b, s }; });
       kraftBox.replaceChildren(...kraefte.map(k => k.b)); tick(1);
     }
@@ -76,7 +76,7 @@
     }
     const wegRichtung = (x, y) => { let b = null, d0 = 1e9; for (const p of G().map.paths) for (let i = 1; i < p.length; i++) { const [ax, ay] = p[i - 1], [bx, by] = p[i], l = Math.hypot(bx - ax, by - ay) || 1, t = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l / l, 0, 1), d = Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y); if (d < d0) { d0 = d; b = [(bx - ax) / l, (by - ay) / l]; } } return b || [0, 1]; };
     function zielKraft(id, x, y) { const A = G().kraefte[id], q = { id, x: clamp(x, 0, TD.COLS - 1), y: clamp(y, 0, TD.ROWS - 1), r: A.r }; if (A.aim === 'linie') { const [a, b] = wegRichtung(q.x, q.y), l = A.len / 2; q.x2 = q.x + a * l; q.y2 = q.y + b * l; q.x -= a * l; q.y -= b * l; } return q; }
-    const quelle = q => q.art === 'karte' ? { karte: q.karte } : { turm: q.turm };
+    const quelle = q => Object.assign(q.art === 'karte' ? { karte: q.karte } : { turm: q.turm }, { halt: q.a && q.a.x != null ? q.a : null });
     function zielen() {
       const g = G(), v = V(); let [sx, sy] = spitze(); const p = v.pick(sx, sy);
       if (z.art === 'ring') { ring.style.transform = `translate(${sx}px, ${sy}px)`; const t = turmBei(sx, sy, 0.6); flag(ring, 'da', !!t); if (t !== z.auf) { z.auf = t; z.seit = performance.now(); } return; }
@@ -90,6 +90,7 @@
       if (z.muell || !drin) text = ''; else if (a.grund) { text = GRUND[a.grund]; cls = 'nein'; } else if (a.art === 'titan') { text = 'Titan: ' + (S.p.titanen[a.titan] ? TD.TITANEN[a.titan].name : '???'); cls = 'titan'; }
       else if (da) { // Was dieser Platz bringt: besonderes Feld, benannte Verbindungen, Länge der Kette
         const F = g.feldAn(a.x, a.y), N = [...new Set(B.bund.filter(b => b.id !== 'strom').map(b => TD.COMBOS[b.id].name))], L = []; if (F) L.push(TD.FELDER[F.art].kurz); if (N.length) L.push(N.join(' + ')); if (B.kette > 2 || (B.kette === 2 && !N.length)) L.push('Kette ' + B.kette + ': +' + Math.round(g.kettenBonus(B.kette) * 100) + '\u00A0%'); text = L.join(' · '); cls = text ? 'gut' : '';
+        if (kind !== 'relais' && st && TD.mapGeo(g.map).naechst(a.x, a.y, {}).d > st.range) { text = 'Erreicht die Bahn nicht'; cls = 'nein'; }
       }
       const o = da ? v.project(a.x, a.y, 1.55) : { x: sx, y: sy }; zettelAn(text, o.x, o.y, cls);
     }
@@ -148,7 +149,7 @@
       const O = g.upgradeOptions(t), W = g.titanVon(t), nr = t.id + '/' + t.kind + t.lvl + (t.branch || '') + t.mode + (W ? W.titan : '') + t.kette + t.links.map(l => l.id).join() + Math.round((t.stats.dmg || t.stats.dps || 0) * 10) + Math.round((t.stats.rate || 0) * 100);
       if (nr !== karteNr) {
         if (O.length > 1 && !karteWeg) wegAb = performance.now() + 380; karteWeg = O.length > 1; // Doppeltipp auf „Stufe 2“ darf keinen Weg kaufen
-        karteNr = nr; const T = TD.turm(t.kind), titan = !!T.titan, name = t.branch ? T[t.branch].name : T.name, Z = TD.TARGETS.find(q => q.id === t.mode), zielt = !!(t.stats.dmg || t.stats.dps) && !t.stats.strongest && t.kind !== 'nova', N = [...new Set(t.links.filter(l => l.id !== 'strom').map(l => l.id))];
+        karteNr = nr; const T = TD.turm(t.kind), titan = !!T.titan, name = t.branch ? T[t.branch].name : T.name, Z = TD.TARGETS.find(q => q.id === t.mode), zielt = !!(t.stats.dmg || t.stats.dps) && !t.stats.strongest && !['nova', 'hangar', 'miner'].includes(t.kind), N = [...new Set(t.links.filter(l => l.id !== 'strom').map(l => l.id))];
         const stand = h('small'), hoch = O.map(o => { const b = knopf('knopf haupt hoch', () => { if (O.length > 1 && performance.now() < wegAb) return; if (!g.upgrade(t, o.branch)) { ui.toast(GRUND.energie, 'nein', 1200); U.ruckeln(energie); } }, null, O.length > 1 && U.bild('tower', t.kind, o.lvl, o.branch, 48), h('span', null, h('b', null, O.length > 1 ? o.name : 'Stufe ' + o.lvl), O.length > 1 && h('small', null, o.desc)), h('em', null, icon('blitz'), String(o.cost))); return { o, b }; });
         karteTeile = { stand, hoch };
         karte.replaceChildren(h('div', { class: 'kopf' }, U.bild('tower', t.kind, t.lvl, t.branch, 56), h('div', null, h('h2', null, name, titan ? null : h('span', { class: 'punkte' }, [1, 2, 3, 4].map(i => h('i', { class: i <= t.lvl ? 'an' : '' })))), stand), zielt && knopf('knopf klein', () => { const i = TD.TARGETS.findIndex(q => q.id === t.mode); g.setMode(t, TD.TARGETS[(i + 1) % TD.TARGETS.length].id); }, null, icon('ziel'), Z ? Z.name : 'Ziel')), werteZeile(t.kind, t.stats),
@@ -175,14 +176,14 @@
     function tippWeg(id) { if (tippJetzt && (!id || tippJetzt.id === id)) { tippJetzt = null; tipp.className = 'tipp'; hand.className = 'hand'; } }
     // Guter Platz für den nächsten Turm: nah an viel Bahn und, wenn schon einer steht, mit Verbindung
     function bestesFeld(kind) {
-      const g = G(), geo = TD.mapGeo(g.map); let b = null, s0 = -1; for (let x = 0.5; x < TD.COLS - 1; x += 0.5) for (let y = 1.5; y < TD.ROWS - 2; y += 0.5) {
-        if (g.frei(x, y)) continue; let s = 0; for (const p of geo.paths) for (let d = 0; d < p.len; d += 0.4) { const q = p.at(d); if (TD.dist2(q.x, q.y, x, y) < 4) s += 1; } if (g.towers.length) { const B = g.bund({ karte: kind }, x, y).bund; if (!B.length) continue; s += B.some(q => q.id !== 'strom') ? 30 : 0; } if (s > s0) { s0 = s; b = [x, y]; }
+      const g = G(), geo = TD.mapGeo(g.map); let b = null, s0 = -1; for (const { x, y } of geo.plaetze) {
+        if (y < 1 || y > TD.ROWS - 3 || g.frei(x, y)) continue; let s = 0; for (const p of geo.paths) for (let d = 0; d < p.len; d += 0.4) { const q = p.at(d); if (TD.dist2(q.x, q.y, x, y) < 4) s += 1; } if (g.towers.length) { const B = g.bund({ karte: kind }, x, y).bund; if (!B.length) continue; s += B.some(q => q.id !== 'strom') ? 30 : 0; } if (s > s0) { s0 = s; b = [x, y]; }
       } return b;
     }
     const amFeld = (x, y) => () => V().project(x, y, 0.3), amKnopf = b => () => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
     function hinweise() {
       const g = G(); if (z || fundAuf || scharf || !info.hidden || g.state === 'gewonnen' || g.state === 'verloren') return; const j = tippJetzt && tippJetzt.id, ruhe = g.state === 'bereit';
-      if (ruhe && !g.towers.length) { if (j !== 'bauen') { const k = karten[0], f = bestesFeld(k.kind); if (f) tippSetzen('Zieh einen Turm neben die Bahn', 'bauen', gelernt('bauen') ? null : amKnopf(k.b), amFeld(f[0], f[1])); } return; } if (j === 'bauen') tippWeg('bauen');
+      if (ruhe && !g.towers.length) { if (j !== 'bauen') { const k = karten[0], f = bestesFeld(k.kind); if (f) tippSetzen('Zieh einen Turm auf ein Feld neben der Bahn', 'bauen', gelernt('bauen') ? null : amKnopf(k.b), amFeld(f[0], f[1])); } return; } if (j === 'bauen') tippWeg('bauen');
       if (ruhe && !gelernt('verbinden')) { if (j === 'verbinden') { if (karten.some(q => q.kind !== g.towers[0].kind && g.energy >= g.price(q.kind, 1, null))) return; tippWeg('verbinden'); } const a = g.towers[0], k = karten.find(q => TD.comboVon(q.kind, a.kind) && g.energy >= g.price(q.kind, 1, null)) || karten.find(q => q.kind !== a.kind && g.energy >= g.price(q.kind, 1, null)), f = k && bestesFeld(k.kind); if (f) return tippSetzen('Setz einen anderen Turm daneben: Sie verbinden sich', 'verbinden', amKnopf(k.b), amFeld(f[0], f[1])); }
       else if (j === 'verbinden') tippWeg('verbinden');
       if (ruhe && !gelernt('los')) { if (j !== 'los') tippSetzen('Unten siehst du, wer kommt. Bereit? Dann drück Los', 'los'); return; } if (j === 'los') tippWeg('los');

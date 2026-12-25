@@ -509,7 +509,9 @@
     puls: { h: '#2E78F0', l: '#A9CCFF', d: '#18305F', g: '#8FE6FF' }, moerser: { h: '#F5801E', l: '#FFCB86', d: '#5B2B14', g: '#FFC04D' },
     anker: { h: '#DDF1FB', l: '#FFFFFF', d: '#4C86AD', g: '#8DEBFF' }, nova: { h: '#F8C21C', l: '#FFF0A6', d: '#5E4A12', g: '#FFF38A' },
     tesla: { h: '#7E45EE', l: '#CFB4FF', d: '#2E1C66', g: '#D3A9FF' }, laser: { h: '#F3EFF4', l: '#DC1F4B', d: '#6A1830', g: '#FF4F7C' },
-    rakete: { h: '#77923B', l: '#CBDB92', d: '#2F3D1C', g: '#FFD34D' }, relais: { h: '#14AE9E', l: '#B4FBEF', d: '#0D4648', g: '#74FFE6' }
+    rakete: { h: '#77923B', l: '#CBDB92', d: '#2F3D1C', g: '#FFD34D' }, relais: { h: '#14AE9E', l: '#B4FBEF', d: '#0D4648', g: '#74FFE6' },
+    brenner: { h: '#E23A1C', l: '#FFC98A', d: '#4A1610', g: '#FFB03C' }, hangar: { h: '#EDF2F6', l: '#2FBF6E', d: '#23443A', g: '#8FFFB4' },
+    miner: { h: '#4C5568', l: '#FFC93A', d: '#22262F', g: '#FF5A3C' }, gravi: { h: '#2C2F6B', l: '#D9B4FF', d: '#14153A', g: '#C27BFF' }
   };
   M.farben = PAL;
   const STAHL = '#97A5B9', EISEN = '#525E76', DUNKEL = '#2A3145', WEISS = '#EEF3F9', KUPFER = '#D88646', GOLD = '#FFC23D', GUMMI = '#23262F';
@@ -709,6 +711,74 @@
     return { y, R: 0.46, muzzle: ['schirm', 0, 0.1, 0], dreht: false, h: 0.95 * k, anim(s, c, t) { s.b.schirm.rotation.y = t * (w === 'a' ? 1.5 : 0.8); if (s.b.kern) { s.b.kern.position.y = 0.28 + 0.03 * sin(t * 2); s.b.kern.rotation.y = -t * 2; } } };
   };
 
+  /* Sonnenbrenner: glutrot, runder Kesselfuß, zwei Brennstofftanks im Rücken, dickes Flammrohr. a = Drachenkopf mit Zähnen, b = lange blaue Schweißlanze */
+  BAU.brenner = (B, st, w) => {
+    const K = PAL.brenner, y = 0.2, k = [0, 1, 1.1, 1.16, 1.26][st], blau = w === 'b', G = blau ? '#8FD4FF' : K.g;
+    B.add(cyl(0.44, 0.1, 0.03, 28), K.d, null, MATT); B.add(lathe([[0.4, 0.09], [0.36, 0.17], [0.27, 0.2, 'w'], [0, 0.2]], 26), K.h, null, LACK); rundum(6, 0, (a, c, s) => B.licht(box(0.02, 0.035, 0.1, 0.004), T(0.372 * c, 0.14, 0.372 * s, 0, -a, -0.4), G));
+    B.bone('kopf', 'basis', [0, y, 0]); B.add(cyl(0.2, 0.06, 0.018, 22), STAHL, null, ME);
+    for (const s of [-1, 1]) { const r = 0.115 * k; B.add(lathe([[0, 0], [r * 0.7, 0.01], [r, 0.07], [r, 0.33 * k, 'w'], [r * 0.7, 0.4 * k], [r * 0.3, 0.42 * k, 'w'], [r * 0.3, 0.45 * k], [0, 0.45 * k]], 18), st > 2 ? GOLD : K.l, T(-0.2, 0.05, s * 0.145 * k), st > 2 ? ME : LACK); B.add(wulst(r * 1.02, 0.016, 20), K.d, T(-0.2, 0.17, s * 0.145 * k), LACK); B.add(wulst(r * 1.02, 0.016, 20), K.d, T(-0.2, 0.05 + 0.27 * k, s * 0.145 * k), LACK); }
+    for (const s of [-1, 1]) B.add(plate([[-0.1, 0], [0.12, 0], [0.07, 0.24 * k], [-0.06, 0.24 * k]], 0.06, 0.018), K.d, T(0.04, 0.04, s * 0.19), LACK);
+    B.bone('waffe', 'kopf', [0.04, 0.27 * k, 0], [0, 0, -0.12]);
+    if (blau) { // Weißglut: schlanke Lanze mit Kühlringen
+      const L = 0.62 * (st > 3 ? 1.14 : 1); B.add(lathe([[0, -0.2], [0.12, -0.18], [0.15, -0.06], [0.14, 0.1, 'w'], [0.085, 0.16], [0.07, L - 0.08, 'w'], [0.1, L - 0.05, 'w'], [0.085, L], [0.05, L], [0.045, L - 0.06], [0, L - 0.06]], 20), K.h, laengsX(0, 0, 0), LACK);
+      for (let i = 0; i < (st > 3 ? 6 : 4); i++) B.add(lathe([[0.075, 0], [0.13 - i * 0.008, 0.004], [0.13 - i * 0.008, 0.02], [0.075, 0.024]], 20), i % 2 ? GOLD : STAHL, laengsX(0.2 + i * 0.062, 0, 0), ME); B.licht(cyl(0.05, 0.014, 0, 14), laengsX(L - 0.055, 0, 0), '#D8F2FF'); B.licht(reif(0.155, 0.014, 26), T(0.02, 0, 0, 0, 0, H), G);
+      return { y, R: 0.48, muzzle: ['waffe', L + 0.02, 0, 0], ruck: 0, h: 0.92, anim(s, c, t) { s.u.uGlow.value = 0.85 + 0.25 * sin(t * 7); } };
+    }
+    if (w === 'a') { // Drachenatem: Kopf mit Ober- und Unterkiefer
+      const q = st > 3 ? 1.14 : 1; B.add(lathe([[0, -0.22], [0.15, -0.2], [0.19, -0.05], [0.18, 0.12, 'w'], [0.13, 0.17], [0.11, 0.24], [0.06, 0.24], [0, 0.2]], 20), K.h, laengsX(0, 0, 0), LACK); B.licht(cyl(0.09, 0.02, 0, 16), laengsX(0.2, 0, 0), G);
+      const kiefer = (h, l) => { B.add(plate([[-0.04, 0], [l, 0.0], [l * 0.92, h * 0.55], [l * 0.35, h], [-0.04, h * 0.95]], 0.23 * q, 0.03), K.h, null, LACK); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) B.add(lathe([[0.022, 0], [0, 0.075]], 5, { flat: true }), KNOCHEN, T(l * (0.45 + 0.23 * i), 0.004, s * 0.088 * q, PI, 0, 0), LACK); };
+      B.bone('oben', 'waffe', [0.1, 0.07, 0]); kiefer(0.13, 0.36 * q); for (const s of [-1, 1]) { B.licht(sphere(0.028, 9, 7), T(0.1, 0.115, s * 0.095 * q), '#FFF0A0'); B.add(sweep(kurve([[-0.02, 0.1, s * 0.09], [-0.18, 0.2, s * 0.13], [-0.3, 0.32, s * 0.12]], 8), rund(0.034, 6), { rad: u => 1.15 - 0.95 * u }), GOLD, null, ME); }
+      B.bone('unten', 'waffe', [0.1, -0.07, 0]); B.push(T(0, 0, 0, PI, 0, 0)); kiefer(0.08, 0.32 * q); B.pop();
+      return { y, R: 0.48, muzzle: ['waffe', 0.34 * q, 0, 0], ruck: 0, h: 0.98, anim(s, c, t) { s.auf = lerp(s.auf || 0, c.glut || 0, 0.18); s.b.oben.rotation.z = 0.12 + 0.36 * s.auf + 0.02 * sin(t * 31) * s.auf; s.b.unten.rotation.z = -0.1 - 0.3 * s.auf; s.u.uGlow.value = 0.75 + 0.5 * s.auf; } };
+    }
+    const L = 0.42 * k; B.add(lathe([[0, -0.2], [0.13 * k, -0.18], [0.165 * k, -0.05], [0.16 * k, 0.06, 'w'], [0.1 * k, 0.12], [0.09 * k, L - 0.13, 'w'], [0.17 * k, L - 0.02, 'w'], [0.175 * k, L, 'w'], [0.15 * k, L], [0.07 * k, L - 0.12], [0, L - 0.12]], 22), K.h, laengsX(0, 0, 0), LACK); B.licht(cyl(0.07 * k, 0.016, 0, 16), laengsX(L - 0.115, 0, 0), G); B.add(wulst(0.17 * k, 0.018, 24), STAHL, T(L - 0.01, 0, 0, 0, 0, H), ME);
+    if (st > 1) for (const s of [-1, 1]) B.add(cyl(0.024, L * 0.8, 0.006, 8), KUPFER, laengsX(0.02, 0.09 * k, s * 0.075), ME);
+    return { y, R: 0.48, muzzle: ['waffe', L, 0, 0], ruck: 0, h: 0.9, anim(s, c, t) { s.u.uGlow.value = 0.75 + 0.5 * (c.glut || 0) + 0.06 * sin(t * 19); } };
+  };
+
+  /* Drohnenhangar: weiß und grün, Landedeck mit Leitlinien, offene Halle, kleiner Tower. a = zwei Decks übereinander, b = Startschienen */
+  BAU.hangar = (B, st, w) => {
+    const K = PAL.hangar, y = 0.3, k = [0, 1, 1.05, 1.1, 1.16][st];
+    B.add(prism(6, 0.45, 0.07, 0.02), K.d, null, MATT); B.add(box(0.5, 0.2, 0.56, 0.035), K.h, T(-0.06, 0.06, 0), LACK); B.add(box(0.03, 0.13, 0.4, 0.008), DUNKEL, T(0.195, 0.085, 0), MATT); B.licht(box(0.012, 0.014, 0.38, 0.003), T(0.213, 0.215, 0), K.g); for (const s of [-1, 1]) { B.add(box(0.3, 0.05, 0.035, 0.01), K.l, T(-0.05, 0.15, s * 0.285), LACK); B.add(plate([[-0.2, 0], [0.3, 0], [0.2, 0.05], [-0.2, 0.05]], 0.05, 0.012), K.d, T(0.04, 0.07, s * 0.33), LACK); }
+    const deck = (h, r) => { B.push(T(0.03, h, 0)); B.add(prism(6, r, 0.045, 0.014), EISEN, null, ME); B.add(prism(6, r * 0.93, 0.012, 0.003), '#5B6779', T(0, 0.042, 0), MATT); B.licht(reif(r * 0.56, 0.012, 34), T(0, 0.056, 0), K.g); for (const s of [-1, 1]) B.add(box(0.045, 0.008, r * 0.5, 0.002), WEISS, T(s * r * 0.17, 0.052, 0), MATT); B.add(box(r * 0.34, 0.008, 0.045, 0.002), WEISS, T(0, 0.052, 0), MATT); rundum(6, 0, (a, c, s) => B.licht(sphere(0.02, 8, 6), T(r * 0.9 * c, 0.06, r * 0.9 * s), '#FFFFFF')); B.pop(); };
+    B.bone('kopf', 'basis', [0, y, 0]); deck(-0.03, 0.39 * k);
+    if (w === 'a') { rundum(3, 0.5, (a, c, s) => B.add(cyl(0.024, 0.2, 0.005, 8), STAHL, T(0.03 + 0.25 * c, 0, 0.25 * s), ME)); deck(0.19, 0.3 * k); if (st > 3) { rundum(3, 1.5, (a, c, s) => B.add(cyl(0.02, 0.17, 0.005, 8), GOLD, T(0.03 + 0.17 * c, 0.22, 0.17 * s), ME)); deck(0.38, 0.22 * k); } }
+    if (w === 'b') for (const s of [-1, 1]) { B.push(T(0.05, 0.03, s * 0.2, 0, -s * 0.16, 0.16)); B.add(box(0.62, 0.035, 0.09, 0.012), K.d, null, LACK); for (const q of [-1, 1]) B.add(box(0.6, 0.025, 0.016, 0.004), st > 3 ? GOLD : STAHL, T(0, 0.035, q * 0.034), ME); for (let i = 0; i < 4; i++) B.licht(box(0.05, 0.008, 0.02, 0.002), T(-0.2 + i * 0.14, 0.038, 0), '#FFC46B'); B.pop(); }
+    // Tower mit drehendem Radar
+    B.push(T(-0.27, -0.24, -0.24)); B.add(cyl(0.05, 0.46 + 0.05 * st, 0.01, 10, 0.036), K.h, null, LACK); B.add(prism(8, 0.1, 0.09, 0.02), K.d, T(0, 0.45 + 0.05 * st, 0), LACK); B.licht(lathe([[0.094, 0], [0.105, 0.045], [0.094, 0.05]], 8, { flat: true }), T(0, 0.475 + 0.05 * st, 0), '#BFF7FF'); B.add(cyl(0.09, 0.02, 0.006, 12), K.l, T(0, 0.54 + 0.05 * st, 0), LACK); B.pop();
+    B.bone('radar', 'kopf', [-0.27, 0.33 + 0.05 * st, -0.24]); B.add(cyl(0.012, 0.06, 0, 6), STAHL, null, ME); B.add(box(0.03, 0.05, 0.2, 0.01), WEISS, T(0, 0.08, 0), LACK); B.licht(box(0.006, 0.02, 0.16, 0.002), T(0.018, 0.08, 0), K.g);
+    return { y, R: 0.47, muzzle: ['kopf', 0.03, 0.1, 0], dreht: false, h: 0.75, anim(s, c, t) { s.b.radar.rotation.y = t * 2.2; } };
+  };
+
+  /* Minenleger: anthrazit und warngelb, flache Lafette, Trommel voller Minen, kurzes Wurfrohr. a = zwei Trommeln, b = Spulenrohr mit Blitzen */
+  BAU.miner = (B, st, w) => {
+    const K = PAL.miner, y = 0.17, k = [0, 1, 1.08, 1.12, 1.2][st], G = w === 'b' ? '#8FD8FF' : K.g;
+    B.add(prism(8, 0.45, 0.08, 0.025), K.d, null, MATT); B.add(prism(8, 0.36, 0.1, 0.03), K.h, T(0, 0.07, 0), LACK); rundum(4, PI / 4, (a, c, s) => { B.push(T(0, 0, 0, 0, -a, 0)); for (let i = 0; i < 4; i++) B.add(box(0.012, 0.05, 0.034, 0.002), i % 2 ? RUSS : K.l, T(0.425, 0.045, (i - 1.5) * 0.034), MATT); B.add(box(0.16, 0.035, 0.1, 0.012), EISEN, T(0.46, 0.0, 0), ME); B.pop(); });
+    B.bone('kopf', 'basis', [0, y, 0]); B.add(cyl(0.24, 0.05, 0.015, 22), STAHL, null, ME); B.add(box(0.4, 0.13, 0.26, 0.035), K.h, T(-0.02, 0.09, 0), LACK); B.add(box(0.16, 0.03, 0.27, 0.01), K.l, T(-0.12, 0.165, 0), LACK);
+    const mine = (r, tf) => { B.push(tf); B.add(lathe([[0, -r * 0.4], [r * 0.8, -r * 0.35], [r, 0, 'w'], [r * 0.8, r * 0.35], [0, r * 0.4]], 14), K.d, null, LACK); B.licht(sphere(r * 0.34, 8, 6), T(0, r * 0.36, 0), G); B.pop(); };
+    const trommel = (name, z) => { B.bone(name, 'kopf', [-0.12, 0.27, z]); const R = 0.17 * k; for (const x of [-0.05, 0.05]) B.add(lathe([[0, 0], [R, 0], [R, 0.018, 'w'], [0, 0.018]], 20), K.l, laengsX(x, 0, 0), LACK); B.add(cyl(0.05, 0.16, 0.01, 12, null, true), STAHL, laengsX(0, 0, 0), ME); rundum(st > 2 ? 7 : 6, 0, (a, c, s) => mine(0.062 * k, T(0, R * 0.72 * c, R * 0.72 * s, a, 0, 0))); };
+    if (w === 'a') { trommel('tr0', 0.17); trommel('tr1', -0.17); } else trommel('tr0', 0);
+    B.bone('waffe', 'kopf', [0.12, 0.2, 0], [0, 0, 0.75]);
+    if (w === 'b') { B.add(lauf(0.095 * k, 0.36), K.h, laengsX(-0.02, 0, 0), LACK); for (let i = 0; i < (st > 3 ? 4 : 3); i++) { B.add(wulst(0.12 * k, 0.018, 20), KUPFER, T(0.09 + i * 0.075, 0, 0, 0, 0, H), ME); B.licht(reif(0.105 * k, 0.01, 18), T(0.125 + i * 0.075, 0, 0, 0, 0, H), G); } }
+    else for (const s of w === 'a' ? [-1, 1] : [0]) { B.add(lauf(0.1 * k * (w ? 0.85 : 1), 0.32), K.h, laengsX(-0.02, 0, s * 0.11), LACK); B.add(wulst(0.105 * k * (w ? 0.85 : 1), 0.016, 20), st > 3 ? GOLD : K.l, T(0.14, 0, s * 0.11, 0, 0, H), st > 3 ? ME : LACK); B.licht(cyl(0.062, 0.012, 0, 12), laengsX(0.25, 0, s * 0.11), G); }
+    return { y, R: 0.48, muzzle: ['waffe', 0.36, 0, 0], ruck: 0.1, hocke: 0.05, h: 0.75, anim(s, c, t, dt) { s.w = lerp(s.w || 0, dran_(s, c) * TAU / 6, 1 - Math.exp(-dt * 9)); s.b.tr0.rotation.x = s.w; if (s.b.tr1) s.b.tr1.rotation.x = -s.w; } };
+  };
+  const dran_ = (s, c) => { if (c.neu) s.nr = (s.nr || 0) + 1; return s.nr || 0; };
+
+  /* Gravitationswerfer: nachtblau und violett, drei Greifarme halten eine schwarze Kugel mit Lichtscheibe. a = zweite Scheibe, b = Zackenkranz */
+  BAU.gravi = (B, st, w) => {
+    const K = PAL.gravi, y = 0.16, k = [0, 1, 1.1, 1.16, 1.28][st], hoch = 0.4 + 0.03 * st, r = 0.125 * k;
+    B.add(cyl(0.44, 0.09, 0.03, 9), K.d, null, MATT); B.add(lathe([[0.36, 0.08], [0.31, 0.15, 'w'], [0.14, 0.17], [0.1, 0.24, 'w'], [0, 0.24]], 9, { flat: true }), K.h, null, LACK); B.licht(reif(0.335, 0.016, 36), T(0, 0.125, 0), K.g); B.licht(cyl(0.075, 0.02, 0.004, 14), T(0, 0.235, 0), K.l);
+    B.bone('kopf', 'basis', [0, y, 0]);
+    for (let i = 0; i < 3; i++) { B.bone('arm' + i, 'kopf', [0, 0, 0], [0, i * TAU / 3 + 0.5, 0]); B.add(sweep(kurve([[0.24, -0.03, 0], [0.38 * k, 0.12, 0], [0.37 * k, hoch * 0.72, 0], [0.21 * k, hoch + 0.1, 0]], 12), eckig(0.05, 0.085, 0.014), { rad: u => 1.25 - 0.75 * u }), i || st < 3 ? K.h : K.h, null, LACK); B.licht(okta(0.034 * k, 0.06 * k), T(0.19 * k, hoch + 0.12, 0, 0, 0, 0.7), K.g); B.add(niet(0.035), st > 2 ? GOLD : STAHL, T(0.365 * k, hoch * 0.45, 0, 0, 0, -H), ME); B.licht(box(0.012, 0.13, 0.026, 0.003), T(0.405 * k, hoch * 0.45, 0), K.g, 0.9); }
+    B.bone('kugel', 'kopf', [0, hoch, 0]); B.add(sphere(r, 24, 15), '#07060F', null, { gloss: 1, edge: 1 }); B.licht(reif(r * 1.06, 0.011, 30), T(0, 0, 0, H, 0, 0), '#F3DCFF');
+    B.bone('scheibe', 'kopf', [0, hoch, 0]); B.licht(lathe([[r * 1.25, -0.004], [r * 1.8, -0.002, 'w'], [r * 1.8, 0.002, 'w'], [r * 1.25, 0.004]], 40), null, K.g, 0.95); B.licht(reif(r * 1.92, 0.008, 40), null, '#FFD9F7', 0.9);
+    if (w === 'a') { B.bone('scheibe2', 'kopf', [0, hoch, 0]); B.licht(reif(r * 2.25, 0.014, 44), null, '#9FA8FF', 0.95); rundum(4, 0, (a, c, s) => B.licht(sphere(0.028, 8, 6), T(r * 2.25 * c, 0, r * 2.25 * s), '#FFFFFF')); if (st > 3) B.licht(reif(r * 2.55, 0.01, 44), null, K.g, 0.9); }
+    if (w === 'b') { B.bone('scheibe2', 'kopf', [0, hoch, 0]); rundum(st > 3 ? 8 : 6, 0, (a, c, s) => { B.push(T(0, 0, 0, 0, -a, 0)); B.licht(lathe([[0.03, 0], [0, 0.13]], 4, { flat: true }), T(r * 2.05, 0, 0, 0, 0, -H), i6(a) ? '#FF9AF0' : K.l); B.pop(); }); }
+    return { y, R: 0.47, muzzle: ['kugel', 0, 0, 0], dreht: false, h: hoch + 0.3, anim(s, c, t) { const q = 1 + 0.05 * sin(t * 5) - c.k * 0.55; s.b.kugel.scale.setScalar(max(0.05, q)); s.b.kugel.position.y = hoch + 0.02 * sin(t * 2.2) + 0.05 * c.k; s.b.scheibe.rotation.set(0.42, t * 2.4, 0.16 * sin(t * 0.8)); if (s.b.scheibe2) s.b.scheibe2.rotation.set(-0.5 + 0.2 * sin(t * 0.7), -t * 1.7, 0.4); for (let i = 0; i < 3; i++) s.b['arm' + i].rotation.z = 0.02 * sin(t * 2.2 + i) - 0.12 * c.k; s.u.uGlow.value = 0.8 + 0.2 * sin(t * 3) + c.k * 0.6; } };
+  };
+  const i6 = a => Math.round(a * 100) % 2;
+
   // Bausteine für die Schauplätze
   Object.assign(M, { bau: () => new Builder(), T, box, lathe, cyl, prism, sphere, dome, sweep, plate, warp, kurve, rund, eckig, wulst, reif, okta, niet, laengsX, ME, LACK, MATT });
   /* Feinheiten je Turm: Leitungen, Nieten, Anzeigen, Warnstreifen, Vorräte. Liegt auf dem Grundkörper, die Silhouette bleibt. */
@@ -749,6 +819,21 @@
     },
     relais(B, st, w) {
       B.on('basis'); rundum(8, PI / 8, (a, c, s, i) => lampe(B, 0.36 * c, 0.115, 0.36 * s, i % 2 ? '#74FFE6' : '#FFFFFF', 0.016)); B.add(box(0.12, 0.13, 0.17, 0.02), PAL.relais.d, T(0.34, 0.1, 0, 0, 0, 0), LACK); B.licht(box(0.012, 0.07, 0.12, 0.003), T(0.403, 0.115, 0), '#B4FBEF'); rundum(3, 0.4 + PI / 3, (a, c, s) => kabel(B, [[0.13 * c, 0.22, 0.13 * s], [0.27 * c, 0.24, 0.27 * s], [0.43 * c, 0.03, 0.43 * s]], '#0A2E30', 0.02));
+    },
+    brenner(B, st, w) {
+      B.on('basis'); rundum(10, 0.3, (a, c, s) => B.add(niet(0.017), STAHL, T(0.41 * c, 0.1, 0.41 * s), ME)); rundum(3, 1, (a, c, s) => { B.push(T(0, 0, 0, 0, -a, 0)); warnung(B, 0.14, T(0.425, 0.06, 0, 0, H, 0)); B.pop(); }); lampe(B, 0.3, 0.215, 0.12, '#FFE9A8', 0.02);
+      B.on('kopf'); for (const s of [-1, 1]) kabel(B, [[-0.2, 0.42, s * 0.12], [-0.08, 0.5, s * 0.1], [0.04, 0.36, s * 0.06]], KUPFER, 0.022); B.add(cyl(0.04, 0.02, 0.004, 12), WEISS, T(-0.2, 0.3, 0.27, H, 0, 0), LACK); B.licht(box(0.004, 0.03, 0.006, 0.001), T(-0.2, 0.31, 0.288), '#FF4A3A');
+    },
+    hangar(B, st, w) {
+      B.on('basis'); for (const s of [-1, 1]) { warnung(B, 0.22, T(0.06, 0.262, s * 0.283)); lampe(B, 0.36, 0.085, s * 0.2, s > 0 ? '#8FFFB4' : '#FF5A4D', 0.02); } for (let i = 0; i < 4; i++) B.add(box(0.012, 0.1, 0.05, 0.003), i % 2 ? '#C9D2DB' : EISEN, T(-0.315, 0.12, -0.15 + i * 0.1), ME); B.add(box(0.1, 0.09, 0.1, 0.014), '#D88646', T(0.3, 0.07, -0.08, 0, 0.3, 0), LACK); B.add(cyl(0.04, 0.1, 0.01, 10), PAL.hangar.l, T(0.33, 0.07, 0.07), LACK);
+      B.push(T(0.32, 0.075, 0.0)); B.add(sphere(0.028, 8, 6), '#FFC93A', T(0, 0.07, 0), LACK); B.add(cyl(0.024, 0.055, 0.006, 8), '#E2542E', null, LACK); B.pop();
+    },
+    miner(B, st, w) {
+      B.on('basis'); rundum(8, PI / 8, (a, c, s, i) => lampe(B, 0.39 * c, 0.095, 0.39 * s, i % 2 ? '#FF5A3C' : '#FFE08A', 0.015)); for (const [x, z] of [[-0.3, 0.24], [-0.24, 0.32]]) { B.add(cyl(0.05, 0.03, 0.01, 12), PAL.miner.d, T(x, 0.08, z), LACK); B.licht(sphere(0.016, 7, 5), T(x, 0.118, z), '#FF5A3C'); }
+      B.on('kopf'); for (const s of [-1, 1]) { for (const x of [-0.14, 0, 0.12]) B.add(niet(0.014), WEISS, T(x, 0.11, s * 0.135, s * H, 0, 0), ME); kabel(B, [[-0.18, 0.1, s * 0.12], [-0.28, 0.16, s * 0.08], [-0.2, 0.22, s * 0.05]], RUSS, 0.018); }
+    },
+    gravi(B, st, w) {
+      B.on('basis'); rundum(9, 0.2, (a, c, s, i) => i % 3 ? B.add(niet(0.018), PAL.gravi.l, T(0.4 * c, 0.09, 0.4 * s), ME) : lampe(B, 0.4 * c, 0.105, 0.4 * s, '#F3B8FF', 0.018)); rundum(3, 1.5, (a, c, s) => kabel(B, [[0.13 * c, 0.21, 0.13 * s], [0.26 * c, 0.25, 0.26 * s], [0.38 * c, 0.05, 0.38 * s]], '#4A3E9A', 0.022));
     }
   };
 
@@ -777,7 +862,7 @@
       },
       update(t, dt, time) {
         const q = t || OHNE, st = q.stats || OHNE; dt = dt > 0 ? min(dt, 0.1) : 0; time = time || 0;
-        c.haste = q.haste || 0; c.heat = clamp(q.heat || 0, 0, 1); c.P = st.rate ? 1 / (st.rate * (1 + c.haste)) : 0;
+        c.haste = q.haste || 0; c.heat = clamp(q.heat || 0, 0, 1); c.glut = q.glut || 0; c.P = st.rate ? 1 / (st.rate * (1 + c.haste)) : 0;
         const k = clamp(ud.kick || 0, 0, 1);
         c.neu = k > alt + 0.02; if (c.neu) { s.tau = 0; dran++; } else s.tau += dt;
         c.k = k; ud.kick = alt = max(0, k - dt * 5.5);
@@ -1144,6 +1229,7 @@
     else { for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; B.add(box(0.2, 0.035, 0.09, 0.01), i % 2 ? '#F2A93B' : '#2A3042', T(0.41 * cos(a), 0.012, 0.41 * sin(a), 0, H - a, 0), LACK); } B.add(cyl(0.37, 0.012, 0.003, 24), '#4A556E', null, ME); for (let i = 0; i < 4; i++) B.add(box(0.36, 0.006, 0.014, 0.002), '#1B2130', T(0.18 * cos(i * H), 0.014, 0.18 * sin(i * H), 0, -i * H, 0), MATT); }
     return B.geometry(false, false);
   };
+  M.mine = function () { M.init(); const B = new Builder(); B.add(lathe([[0, 0], [0.1, 0], [0.135, 0.035, 'w'], [0.11, 0.07], [0.05, 0.085], [0, 0.09]], 14), '#343B49', null, LACK); B.add(wulst(0.124, 0.014, 18), '#FFC93A', T(0, 0.036, 0), LACK); for (let i = 0; i < 4; i++) { const a = i * H + 0.4; B.add(lathe([[0.017, 0], [0.01, 0.04, 'w'], [0, 0.045]], 6), '#C9D2DB', T(0.085 * cos(a), 0.066, 0.085 * sin(a)), ME); } B.licht(sphere(0.032, 10, 7), T(0, 0.092, 0), '#FF6A4A', 0.95); return B.geometry(false, false); };
   M.drohne = function () { M.init(); const B = new Builder(); B.add(sphere(0.085, 12, 8), '#E9EEF6', null, LACK); B.licht(sphere(0.04, 8, 6), T(0.065, 0, 0), '#8FFFB4', 0.95); B.add(wulst(0.13, 0.016, 18), '#F08A2E', null, LACK); for (const z of [-1, 1]) { B.add(box(0.1, 0.02, 0.09, 0.005), '#74819A', T(-0.02, 0, z * 0.16), ME); B.licht(box(0.03, 0.024, 0.02, 0.003), T(-0.07, 0, z * 0.17), '#8FE0FF', 0.9); } return B.geometry(false, false); };
   /* ---------- Hangar: Roboterarm, Techniker, Modulkern ---------- */
   // Arm mit Drehfuß, zwei Gliedern und Greifer. griff(x, y, z) fährt die Hand weich an einen Punkt im Raum des Arms

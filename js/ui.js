@@ -71,10 +71,11 @@
   /* ---------- Turmwerte ---------- */
   const WERTE = {
     dmg: s => ['Schaden', zahl(s.dmg) + (s.multi > 1 ? ' ×' + s.multi : '')], dps: s => ['Schaden/s', zahl(s.dps) + (s.beams > 1 ? ' ×' + s.beams : '')], dpsMax: s => ['Aufgeheizt', zahl(s.dpsMax)], rate: s => ['Schuss/s', zahl(s.rate)],
-    range: s => ['Reichweite', s.range > 50 ? 'überall' : nf[1].format(s.range)], splash: s => ['Umkreis', nf[2].format(s.splash)], chain: s => ['Sprünge', String(s.chain)], slow: s => ['Bremst', pct(s.slow)], haste: s => ['Tempo', '+' + pct(s.haste)]
+    range: s => ['Reichweite', s.range > 50 ? 'überall' : nf[1].format(s.range)], splash: s => ['Umkreis', nf[2].format(s.splash)], chain: s => ['Sprünge', String(s.chain)], slow: s => ['Bremst', pct(s.slow)], haste: s => ['Tempo', '+' + pct(s.haste)],
+    drohnen: s => ['Drohnen', String(s.drohnen)], vorrat: s => ['Minen', String(s.vorrat)], sog: s => ['Sog', nf[1].format(s.sog)], dauer: s => ['Hält', nf[1].format(s.dauer) + ' s'], proSek: s => ['Schaden/s', zahl(s.dmg * s.rate)], burn: s => ['Brennt nach', pct(s.burn)]
   };
-  const SPALTEN = { puls: ['dmg', 'rate', 'range'], moerser: ['dmg', 'splash', 'range'], anker: ['slow', 'range'], nova: ['dmg', 'rate', 'range'], laser: ['dps', 'dpsMax', 'range'], rakete: ['dmg', 'rate', 'range'], tesla: ['dmg', 'chain', 'range'], relais: ['haste', 'range'] };
-  const werte = (kind, s) => (SPALTEN[kind] || ['dmg', 'rate', 'range']).filter(k => s[k]).map(k => WERTE[k](s));
+  const SPALTEN = { puls: ['dmg', 'rate', 'range'], moerser: ['dmg', 'splash', 'range'], anker: ['slow', 'range'], nova: ['dmg', 'rate', 'range'], laser: ['dps', 'dpsMax', 'range'], rakete: ['dmg', 'rate', 'range'], tesla: ['dmg', 'chain', 'range'], relais: ['haste', 'range'], brenner: ['proSek', 'range', 'burn'], hangar: ['dmg', 'drohnen', 'range'], miner: ['dmg', 'vorrat', 'range'], gravi: ['sog', 'dauer', 'range'] };
+  const werte = (kind, s) => (SPALTEN[kind] || ['dmg', 'rate', 'range']).filter(k => s[k] || k === 'proSek').map(k => WERTE[k](s));
   const werteZeile = (kind, s) => h('dl', { class: 'werte' }, werte(kind, s).map(([n, w]) => h('div', null, h('dt', null, n), h('dd', null, w))));
   const knopf = (cls, tap, attrs, ...kids) => h('button', Object.assign({ type: 'button', class: cls, onclick: tap }, attrs), kids);
   Object.assign(U, { h, put, flag, stil, nf, zahl, kurz, pct, dauer, icon, sterne, werte, werteZeile, knopf, ruckeln: el => { el.classList.remove('ruckelt'); void el.offsetWidth; el.classList.add('ruckelt'); } });
@@ -163,7 +164,9 @@
     const blatt = (...k) => h('div', { class: 'blatt', 'data-rollt': true }, k);
     const stufenWahl = (L, an, tap) => h('div', { class: 'stufen' }, L.map(q => knopf(q.id === an ? 'an' : '', () => tap(q.id), { disabled: q.zu, 'aria-pressed': String(q.id === an) }, q.zu && icon('schloss'), h('span', null, q.name), q.unten)));
     function zeigen(screen, ...kids) { seite.className = 'seite ' + screen; seite.replaceChildren(...kids.flat().filter(Boolean)); }
-    const teamZeile = () => knopf('team', () => geh('tuerme'), { 'aria-label': 'Türme wählen' }, P().deck.map(k => U.bild('tower', k, 1, null, 44)), h('span', null, 'Dein Team'), icon('vor'));
+    const teamZeile = () => knopf('team' + (P().deck.length > 6 ? ' viele' : ''), () => geh('tuerme'), { 'aria-label': 'Türme ansehen' }, P().deck.slice(-7).map(k => U.bild('tower', k, 1, null, 44)), h('span', null, P().deck.length + ' von ' + TD.TOWER_ORDER.length + ' Türmen'), icon('vor'));
+    // Was der Sieg bringt: ein neuer Turm
+    const beute = nr => { const k = TD.LEVEL[nr - 1].frei; return k && !M.hat(P(), k) && h('div', { class: 'kommt' }, U.bild('tower', k, 1, null, 48), h('p', null, h('b', null, 'Neuer Turm: ' + TD.TOWERS[k].name), 'Gehört dir nach dem Sieg.')); };
     const kraftZeile = () => knopf('team kraftteam', () => geh('kraefte'), { 'aria-label': 'Superkräfte wählen' }, P().kraft.wahl.map(id => icon(id)), h('span', null, 'Superkräfte'), icon('vor'));
 
     const SEITE = {
@@ -188,8 +191,9 @@
         zeigen('kampagne', h('div', { class: 'luecke durch' }), blatt(
           TD.LEVEL.length > 1 && h('div', { class: 'route' }, TD.LEVEL.map((l, i) => { const n = i + 1, o = M.levelOffen(p, n); return knopf('knoten' + (n === d.nr ? ' an' : '') + (o ? '' : ' zu') + (l.boss ? ' boss' : ''), () => um({ nr: n, stufe: 0 }), { 'aria-label': 'Level ' + n + ': ' + l.name }, o ? l.boss ? icon('boss') : h('b', null, String(n)) : icon('schloss'), sterne(M.sterneVon(p, n, 0))); })),
           h('div', { class: 'titel' }, h('h1', null, q.name), h('p', null, q.text)),
-          h('div', { class: 'werte breit' }, h('div', null, h('dt', null, 'Wellen'), h('dd', null, String(q.folge.length))), wetter.length > 0 && h('div', null, h('dt', null, 'Wetter'), h('dd', null, wetter.map(w => TD.HIMMEL[w].name).join(', ')))),
-          h('div', { class: 'bilder gegner' }, gegner.map(e => h('span', null, U.bild('enemy', e, 1, null, 46), h('i', null, TD.ENEMIES[e].name)))),
+          h('div', { class: 'gegner' }, h('b', null, q.folge.length + ' Wellen'), gegner.map(e => h('span', { 'aria-label': TD.ENEMIES[e].name }, U.bild('enemy', e, 1, null, 46)))),
+          wetter.length > 0 && h('p', { class: 'fein' }, 'Unterwegs: ' + wetter.map(w => TD.HIMMEL[w].name).join(', ')),
+          beute(d.nr),
           stufenWahl(TD.STUFEN.map((s, i) => ({ id: i, name: s.name, zu: !M.stufeOffen(p, d.nr, i), unten: M.stufeOffen(p, d.nr, i) && sterne(M.sterneVon(p, d.nr, i)) })), d.stufe, i => um({ stufe: i })),
           M.tuerme(p).length > 3 && h('div', { class: 'teams' }, teamZeile(), kraftZeile()),
           h('div', { class: 'fuss' }, pfeilKnopf(), knopf('knopf haupt gross', () => kampfFrage(() => app.starten({ level: d.nr, stufe: d.stufe })), { disabled: !auf }, auf ? 'Los' : 'Erst Level ' + (d.nr - 1) + ' schaffen'))));
@@ -214,15 +218,12 @@
           return zeigen('tuerme buch', h('div', { class: 'luecke' }), blatt(h('div', { class: 'titel' }, h('h1', null, 'Titanen'), h('p', null, 'Zwei verbundene Türme der Stufe 4 verschmelzen zum Titan.')),
             h('div', { class: 'rezepte', 'data-rollt': true }, TD.TITAN_ORDER.map(id => { const T = TD.TITANEN[id], n = p.titanen[id], kann = M.hat(p, T.a) && M.hat(p, T.b); return h('div', { class: 'rezept' + (n ? '' : ' zu'), style: '--z:' + T.farbe }, U.bild('tower', id, 1, null, 92, n ? '' : 'umriss'), h('div', null, h('b', null, n || kann ? T.name : 'Unbekannt'), h('p', null, n ? T.desc : kann ? T.short : 'Du brauchst noch einen neuen Turm.'), h('span', { class: 'formel' }, [T.a, T.b].map((k, i) => [i ? '+' : null, M.hat(p, k) ? U.bild('tower', k, 4, 'a', 38) : icon('schloss'), h('i', null, M.hat(p, k) ? TD.TOWERS[k].name : 'Level ' + M.turmAus(k))])))); })), kopf, fuss()));
         }
-        const hat = M.hat(p, d.kind), T = TD.TOWERS[d.kind], dabei = p.deck.includes(d.kind), alle = TD.TOWER_ORDER.map(k => ({ k, frei: M.hat(p, k), lvl: k === d.kind && d.weg ? 4 : 2, branch: k === d.kind ? d.weg : null, opt: 0 }));
+        const hat = M.hat(p, d.kind), T = TD.TOWERS[d.kind], alle = TD.TOWER_ORDER.map(k => ({ k, frei: M.hat(p, k), lvl: k === d.kind && d.weg ? 4 : 2, branch: k === d.kind ? d.weg : null, opt: 0 }));
         V().zeig({ ort: 'halle', blick: 'turm', wahl: d.kind, tuerme: alle }); const st = TD.TOWERS[d.kind][d.weg || 'lv'], s = d.weg ? st.lv[1] : st[0];
         inhalt = [h('div', { class: 'titel' }, h('h1', null, d.weg ? st.name : T.name), h('p', null, hat ? d.weg ? st.desc : T.desc : 'Kommt mit dem Sieg in Level ' + M.turmAus(d.kind) + '.')), werteZeile(d.kind, s),
           stufenWahl([{ id: null, name: 'Anfang' }, { id: 'a', name: T.a.name }, { id: 'b', name: T.b.name }], d.weg, weg => um({ weg })),
-          h('div', { class: 'reihe8' }, TD.TOWER_ORDER.map(k => knopf('fach' + (k === d.kind ? ' an' : '') + (p.deck.includes(k) ? ' dabei' : ''), () => um({ kind: k, weg: null }), { 'aria-label': TD.TOWERS[k].name }, U.bild('tower', k, 2, null, 46, M.hat(p, k) ? '' : 'umriss'), p.deck.includes(k) && icon('haken')))), kopf];
-        zeigen('tuerme', h('div', { class: 'luecke durch' }), blatt(inhalt, fuss(knopf('knopf gross' + (hat && !dabei ? ' haupt' : ''), () => {
-          if (dabei) return ui.toast('Schon in deinem Team'); if (p.deck.length < TD.DECK_SIZE) { M.insTeam(p, d.kind); S.touch(); return um({}); }
-          ui.dialog('Wer macht Platz?', h('div', { class: 'reihe5' }, p.deck.map(k => knopf('fach gross', () => { M.insTeam(p, d.kind, k); S.touch(); ui.dialogWeg(); um({}); }, null, U.bild('tower', k, 2, null, 60), h('span', null, TD.TOWERS[k].name)))));
-        }, { disabled: !hat }, hat ? dabei ? 'In deinem Team' : 'Ins Team' : 'Noch gesperrt'))));
+          h('div', { class: 'reihe8' }, TD.TOWER_ORDER.map(k => knopf('fach' + (k === d.kind ? ' an' : '') + (M.hat(p, k) ? ' dabei' : ' zu'), () => um({ kind: k, weg: null }), { 'aria-label': TD.TOWERS[k].name }, U.bild('tower', k, 2, null, 46, M.hat(p, k) ? '' : 'umriss'), !M.hat(p, k) && icon('schloss')))), kopf];
+        zeigen('tuerme', h('div', { class: 'luecke durch' }), blatt(inhalt, fuss(hat ? h('p', { class: 'fein' }, 'In jedem Kampf dabei') : knopf('knopf gross', () => geh('kampagne', { nr: Math.min(M.turmAus(d.kind), M.naechstes(p)) }), null, 'Zur Kampagne')))); // alles Freigeschaltete kommt mit
       },
 
       kraefte(d) {

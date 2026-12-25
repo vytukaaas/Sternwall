@@ -116,18 +116,23 @@
   }
   const BODEN_VS = `attribute vec3 color; attribute vec3 aEx; varying vec3 vP, vN, vC, vE; ${SCHOLLE} void main() { vec3 p = position, n = normal; scholle(p, n); vP = position; vN = n; vC = color; vE = aEx; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`;
   function bodenStoff(S) {
-    const u = Object.assign({ rausch: { value: rauschBild() }, zeit: W.zeit, bau: W.bau, linie: { value: new T3.Vector3(...farbe(S.linie || '#FFFFFF')) }, rau: { value: S.rau || 0.8 } }, M.sonne, W.bruch);
+    if (!W.felder.value) W.felderSetzen(null);
+    const u = Object.assign({ rausch: { value: rauschBild() }, zeit: W.zeit, bau: W.bau, felder: W.felder, zielF: W.zielF, zielC: W.zielC, linie: { value: new T3.Vector3(...farbe(S.linie || '#FFFFFF')) }, rau: { value: S.rau || 0.8 } }, M.sonne, W.bruch);
     return new T3.ShaderMaterial({
-      uniforms: u, vertexShader: BODEN_VS, fragmentShader: `uniform sampler2D rausch; uniform float zeit, bau, rau, riss; uniform vec3 linie, rissF; varying float vK; varying vec3 vP, vN, vC, vE; ${M.GLSL}
+      uniforms: u, vertexShader: BODEN_VS, fragmentShader: `uniform sampler2D rausch, felder; uniform vec4 zielF; uniform float zeit, bau, rau, riss; uniform vec3 linie, rissF, zielC; varying float vK; varying vec3 vP, vN, vC, vE; ${M.GLSL}
       void main() {
         vec2 q = vP.xz; vec4 a = texture2D(rausch, q * .19), b = texture2D(rausch, q * .83 + .37), f = texture2D(rausch, mat2(.8, .6, -.6, .8) * q * 2.6 + .11); vec3 V = normalize(cameraPosition - vP);
         /* Spielfläche ruhiger als der Rand, aber mit feinem Korn, Rissen und Steinchen */ float ruhe = max(abs(q.x) - ${(TD.COLS / 2).toFixed(1)}, abs(q.y) - ${(TD.ROWS / 2).toFixed(1)}); ruhe = mix(.42, .66, smoothstep(-.3, 1.2, ruhe)); vec3 N = normalize(normalize(vN) + (vec3(a.b - .5, 0., a.a - .5) + vec3(b.b - .5, 0., b.a - .5) * ${(0.9 * (S.fleck == null ? 1 : S.fleck)).toFixed(3)} + vec3(f.b - .5, 0., f.a - .5) * .95) * rau * ruhe);
         float fuge = (1. - smoothstep(.015, .09, b.g)) * smoothstep(.5, .62, a.r), stein = smoothstep(.66, .74, f.r);
         vec3 alb = vC * (1. + ((a.r - .5) * .55 + (b.r - .5) * ${(0.45 * (S.fleck == null ? 1 : S.fleck)).toFixed(3)} + (f.r - .5) * .34) * ruhe) * (1. - .28 * fuge) * (1. + .12 * stein), licht = vec3(0.); float gl = vE.z, ao = 1. - .4 * (1. - smoothstep(.36, .6, vE.x)) * smoothstep(.3, .44, vE.x);
         ${S.glsl || ''}
-        // Beim Bauen leuchtet der Rand der Bahn und des Feldes: Bis hierher darf ein Turm
-        float fr = fwidth(vE.x) + .004, rn = max(abs(q.x) - ${(TD.COLS / 2).toFixed(1)}, abs(q.y) - ${(TD.ROWS / 2).toFixed(1)}), ln = ((1. - smoothstep(.008, .008 + fr, abs(vE.x - .52))) * step(rn, 0.) + (1. - smoothstep(.008, .008 + fr, abs(rn))) * step(.52, vE.x)) * .55 * bau * (1. - riss); licht += rissF * rissF * smoothstep(.3, .95, vK) * riss * 2.4; vec3 c = abbilden(beleuchten(vP, N, V, alb * alb, gl, 0., ao) + licht);
-        gl_FragColor = vec4(mix(c, linie, ln), 1.);
+        /* Die Felder: Auf jedes helle Quadrat passt ein Turm. Kräftige Ecken, feiner Rand, beim Ziehen deutlich heller. zielF = gleitendes Zielfeld (x, z, Stärke) */
+        vec2 fp = q + vec2(${(TD.COLS / 2).toFixed(1)}, ${(TD.ROWS / 2).toFixed(1)}), fc = floor(fp), fl = abs(fp - fc - .5); vec4 ft = texture2D(felder, (fc + .5) / vec2(${TD.COLS}., ${TD.ROWS}.)) * step(max(abs(q.x) - ${(TD.COLS / 2).toFixed(1)}, abs(q.y) - ${(TD.ROWS / 2).toFixed(1)}), 0.);
+        float fw = (fwidth(q.x) + fwidth(q.y)) * .6, fe = length(max(fl - .33, 0.)) - .11, ecke = smoothstep(.2, .3, min(fl.x, fl.y)), rahmen = 1. - smoothstep(.013, .013 + fw, abs(fe)), innen = 1. - smoothstep(-fw, fw, fe), frei = ft.r * (1. - ft.g) * (1. - riss);
+        float ln = (rahmen * (.62 + .38 * ecke) + innen * .15) * bau * frei; vec2 zl = abs(q - zielF.xy); float ze = length(max(zl - .33, 0.)) - .11, zr = (1. - smoothstep(.022, .022 + fw, abs(ze))), zi = 1. - smoothstep(-fw, fw, ze), zg = exp(-max(ze, 0.) * 9.) * .35;
+        licht += rissF * rissF * smoothstep(.3, .95, vK) * riss * 2.4; vec3 c = abbilden(beleuchten(vP, N, V, alb * alb, gl, 0., ao) + licht);
+        c = mix(c, linie, ln); c = mix(c, zielC, min(1., zr + zi * .42 + zg * (1. - zi)) * zielF.z);
+        gl_FragColor = vec4(c, 1.);
       }`
     });
   }
@@ -282,8 +287,8 @@
         float la = smoothstep(.42, .56, vE.y + (b.r - .5) * .12);
         if (la > .0) { float f1 = texture2D(rausch, q * .16 + vec2(zeit * .008, zeit * .004)).r, f2 = texture2D(rausch, q * .37 - vec2(zeit * .011, -zeit * .007) + f1 * .22).g, kr = smoothstep(.1, .42, f2 * (.55 + f1)); vec3 lv = mix(vec3(2.6, 1.15, .18), vec3(1.25, .2, .02), smoothstep(.0, .55, kr)); lv = mix(lv, vec3(.16, .03, .025), smoothstep(.45, .95, kr) * .9); licht = mix(licht, lv, la); alb *= 1. - la; gl *= 1. - la; }
         else licht += vec3(.9, .2, .03) * smoothstep(.02, .42, vE.y) * .28;`,
-    belag: `float r1 = floor(s * 1.5), v = mod(r1, 2.) * .5, q1 = fract(s * 1.5), q2 = fract(x * 1.15 + .5 + v * .87), f = min(min(q1, 1. - q1) / 1.5, min(q2, 1. - q2) / 2.3), st = fract(sin(dot(vec2(r1, floor(x * 1.15 + .5 + v * .87)), vec2(12.7, 78.2))) * 437.5);
-        alb = mix(vec3(.5, .455, .43), vec3(.62, .57, .53), st) * (1. + (a.r - .5) * .35 + (b.r - .5) * .45); float fu = 1. - smoothstep(.012, .04, f + (b.r - .5) * .02); alb *= 1. - .62 * fu; gl = .2;
+    belag: `float r1 = floor(s * 1.5), v = mod(r1, 2.) * .5, q1 = fract(s * 1.5), q2 = fract(x * 1.15 + .5 + v * .87), fk = min(min(q1, 1. - q1) / 1.5, min(q2, 1. - q2) / 2.3), st = fract(sin(dot(vec2(r1, floor(x * 1.15 + .5 + v * .87)), vec2(12.7, 78.2))) * 437.5);
+        alb = mix(vec3(.5, .455, .43), vec3(.62, .57, .53), st) * (1. + (a.r - .5) * .35 + (b.r - .5) * .45); float fu = 1. - smoothstep(.012, .04, fk + (b.r - .5) * .02); alb *= 1. - .62 * fu; gl = .2;
         float ka = smoothstep(.79, .84, ax + (b.r - .5) * .06), fl = texture2D(rausch, vec2(s * .35 + zeit * .06, x * .5)).r; licht = mix(vec3(0.), mix(vec3(1.4, .22, .02), vec3(2.6, 1.2, .2), smoothstep(.35, .7, fl)), ka); alb *= 1. - ka; al = 1. - smoothstep(.95, 1., ax);`,
     vorbereiten() {},
     ausstatten(B, L, r, S) {
@@ -337,7 +342,13 @@
   W.hilfe = { TAU, H, RX, RZ, clamp, lerp, glatt, farbe, mische, hash, noise, fbm, css, sterne, kugel, fels, lampen, rundum3, teil, frachter, flug, rund };
 
   /* ================= 6 Zusammenbau ================= */
-  W.zeit = { value: 0 }; W.bau = { value: 0 }; W.hinweis = { value: 0.6 };
+  W.zeit = { value: 0 }; W.bau = { value: 0 }; W.felder = { value: null }; W.zielF = { value: null }; W.zielC = { value: null };
+  // Felderkarte: rot = hier passt ein Turm hin, grün = da steht schon einer. sperre aus TD.mapGeo, belegt = Türme
+  W.felderSetzen = function (geo, belegt) {
+    const n = TD.COLS * TD.ROWS; if (!W.felder.value) { const t = new T3.DataTexture(new Uint8Array(n * 4), TD.COLS, TD.ROWS); t.minFilter = t.magFilter = T3.NearestFilter; W.felder.value = t; W.zielF.value = new T3.Vector4(); W.zielC.value = new T3.Vector3(1, 1, 1); }
+    const t = W.felder.value, d = t.image.data; let neu = false; const setz = (i, v) => { if (d[i] !== v) { d[i] = v; neu = true; } }; for (let i = 0; i < n; i++) { setz(i * 4, geo && !geo.sperre[i] ? 255 : 0); let da = 0; if (belegt) for (const q of belegt) if (q.y * TD.COLS + q.x === i) da = 255; setz(i * 4 + 1, da); } if (neu) t.needsUpdate = true;
+  };
+  W.hinweis = { value: 0.6 };
   W.ort = id => O[id] || O.mond;
   W.heil = () => { W.bruch.ab.value = W.bruch.riss.value = 0; };
   W.himmel = (id, c) => W.ort(id).himmel(c);

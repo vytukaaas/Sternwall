@@ -22,21 +22,21 @@
   const TURN = 13;            // rad/s der Turmköpfe
   const HIT_RATE = 8;         // höchstens so viele hit-Ereignisse je Turm und Sekunde
   const VOLL = 170;           // mehr Gegner kommen nicht gleichzeitig aufs Feld
-  const NAH = { bahn: 0.72, turm: 0.84, kern: 1.05, rand: 0.12 }; // Mindestabstände eines Turms
+  const NAH = { bahn: 0.72, kern: 0.95 }; // so weit muss ein Feld von Bahn und Kern weg sein, damit dort ein Turm stehen darf
   const GRIFF = 0.55;         // so nah am Partner gilt ein Zug als Verschmelzen zum Titan
   const BURN_OUT = 2.2;       // ein Brand gibt seinen Vorrat in etwa so vielen Sekunden ab
   const ENEMY_KEYS = ['id', 'type', 'path', 'd', 'h', 'hp', 'maxHp', 'shield', 'maxShield', 'shred', 'burn', 'rage', 'wave', 'gross', 'r', 'speed', 'bites',
     'reward', 'armor', 'lane', 'slow', 'frost', 'frostT', 'stun', 'stunPause', 'push', 'pushN', 'pushPause', 'jump', 'tJump', 'ghost', 'tGhost', 'tStomp',
-    'tSummon', 'tHeal', 'tJam', 'healed', 'gap', 'mark', 'auf'];
+    'tSummon', 'tHeal', 'tJam', 'healed', 'gap', 'mark', 'auf', 'sog', 'sogZu'];
   const SHOT_KEYS = ['id', 'kind', 'x', 'y', 'h', 'vx', 'vy', 'vh', 'r', 'life', 'age', 'speed', 'dmg', 'splash', 'inc', 'tx', 'ty', 'th', 'funken'];
   const TOWER_KEYS = ['id', 'kind', 'lvl', 'branch', 'x', 'y', 'mode', 'spent', 'fresh', 'kills', 'dmgDone', 'stun', 'aim', 'cd', 'tok',
-    'tFire', 'tPush', 'tHit', 'tSeek', 'heat', 'salve', 'rest', 'flug', 'schub'];
+    'tFire', 'tPush', 'tHit', 'tSeek', 'heat', 'salve', 'rest', 'flug', 'schub', 'glut'];
   // Nur was nicht 0, false oder null ist, kommt in den Spielstand
   const pick = (o, keys) => { const r = {}; for (const k of keys) if (o[k]) r[k] = o[k]; return r; };
   const fill = (o, saved, keys) => { for (const k of keys) o[k] = saved[k] === undefined ? (typeof o[k] === 'boolean' ? false : o[k] === null ? null : 0) : saved[k]; return o; };
 
   // Höhe der Mündung über dem Brett: wächst mit jedem Ausbau
-  TD.muzzleHeight = (kind, lvl, branch) => TD.TITANEN[kind] ? 1.15 : kind === 'tesla' ? 0.45 + 0.09 * lvl : kind === 'relais' || kind === 'rakete' ? 0.6 : 0.42 + 0.02 * lvl;
+  TD.muzzleHeight = (kind, lvl, branch) => TD.TITANEN[kind] ? 1.15 : kind === 'tesla' ? 0.45 + 0.09 * lvl : kind === 'relais' || kind === 'rakete' || kind === 'hangar' ? 0.6 : kind === 'miner' ? 0.35 : 0.42 + 0.02 * lvl;
 
   /* ---------- Bahnen eines Kampffelds (einmal je Karte berechnet) ---------- */
   const geoCache = new WeakMap();
@@ -53,6 +53,12 @@
       return { x: c[0][0], y: c[0][1], ux: dx / len, uy: dy / len, len, a: Math.atan2(dy, dx) };
     });
     q = { paths, air, steine: L.blocked.map(b => ({ x: b[0], y: b[1], r: b[2] || 0.42 })), felder: L.felder || [], naechst: (x, y, out) => TD.anBahn(paths, x, y, out) };
+    // Je Feld: null = bebaubar, sonst der Grund; plaetze = alle bebaubaren Felder
+    q.sperre = []; q.plaetze = []; const nb = {};
+    for (let y = 0; y < TD.ROWS; y++) for (let x = 0; x < TD.COLS; x++) {
+      const f = q.naechst(x, y, nb).d < NAH.bahn || TD.dist2(x, y, L.goal[0], L.goal[1]) < NAH.kern * NAH.kern ? 'weg' : q.steine.some(s => TD.dist2(s.x, s.y, x, y) < (s.r + 0.38) * (s.r + 0.38)) ? 'besetzt' : null;
+      q.sperre.push(f); if (!f) q.plaetze.push({ x, y });
+    }
     geoCache.set(L, q);
     return q;
   };
@@ -77,6 +83,9 @@
     if (kind === 'laser') { s.dps *= d * q; s.dpsMax = s.dps * s.ramp; s.beams = (s.beams || 1) + n('multi'); }
     else s.multi = (s.multi || 1) + (T.titan ? 0 : n('multi'));
     if (kind === 'anker') { s.slow = Math.min(SLOW_MAX, s.slow + n('slow')); s.vuln = (s.vuln || 0) + n('vuln'); s.sight = n('sight'); }
+    if (kind === 'hangar') { s.drohnen += n('multi'); s.multi = 1; }
+    if (kind === 'miner') { s.vorrat += 3 * n('multi'); s.multi = 1; }
+    if (kind === 'gravi') { s.sog *= 1 + n('splash'); if (s.knall) s.knall *= d; s.multi = 1; }
     if (kind === 'relais') { s.haste += n('haste'); s.dmgBuff = (s.dmgBuff || 0) + n('dmgBuff'); }
     s.bountyAura = (s.bountyAura || 0) + n('bountyAura');
     s.crit = (s.crit || 0) + n('crit');
@@ -85,10 +94,10 @@
     s.chainR = s.chainR || 1.35;
     s.stun = (s.stun || 0) + n('stun');
     s.shred = (s.shred || 0) + n('shred');
-    s.burn = n('burn'); s.frost = Math.min(0.6, n('frost')); s.execute = n('execute'); s.boom = n('boom');
+    s.burn = (s.burn || 0) + n('burn'); s.frost = Math.min(0.6, n('frost')); s.execute = n('execute'); s.boom = n('boom');
     s.pierce = n('pierce'); s.double = n('double'); s.vsBoss = n('boss'); s.vsAir = n('air'); s.vsCold = n('kalt');
     if (s.double && (kind === 'nova' || kind === 'laser')) { if (s.dmg) s.dmg *= 1 + s.double; if (kind === 'laser') { s.dps *= 1 + s.double; s.dpsMax = s.dps * s.ramp; } s.double = 0; } // Dauerfeuer: Doppelschuss als Mehrschaden
-    if (s.dmg && s.rate) s.dps = s.dmg * s.rate * (1 + Math.min(1, s.crit) * (s.critMul - 1)) * (kind === 'tesla' || kind === 'nova' ? 1 : s.multi);
+    if (s.dmg && s.rate) s.dps = s.dmg * s.rate * (1 + Math.min(1, s.crit) * (s.critMul - 1)) * (kind === 'tesla' || kind === 'nova' ? 1 : s.multi) * (s.drohnen || s.dauer || 1);
     return s;
   };
   TD.price = (base, E) => Math.max(5, Math.round(base * Math.max(0.4, 1 - ((E && E.cost) || 0)) / 5) * 5);
@@ -101,7 +110,7 @@
      Welle: { art: 'vorhut' | 'ansturm' | 'boss', g: [{ e, n, gap, at, path, hp, gross }] }
      Zustände: bereit (planen, solange man will) → welle → bereit → … → gewonnen | verloren.
      g.angebot != null: In der Planpause liegt ein Fund bereit; die nächste Welle wartet, bis g.nimm(id) einen wählt.
-     Türme stehen frei: Plätze sind Kommazahlen, g.platz(x, y) nennt die nächste Stelle, an der ein Turm stehen darf. */
+     Türme stehen auf Feldern: g.frei(x, y) prüft ein Feld, g.platz(x, y) nennt das nächste freie. */
   TD.createGame = function (opts) {
     const L = opts.map, R = TD.RULES;
     let saved = opts.resume || null;
@@ -140,7 +149,7 @@
     const trains = [];      // Segmente, die noch kommen {last, left, wave, path}
     const alive = [];       // alive[n] = Gegner der Welle n auf dem Feld
     const strikes = [], holes = [], knalle = [], fluege = [], feuer = []; // Orbitalschläge, Schwarze Löcher, Todesexplosionen, Überflüge, brennender Boden
-    const wachen = [], kugeln = []; // Wachdrohnen, Kugelblitze
+    const wachen = [], kugeln = [], minen = []; // Wachdrohnen, Kugelblitze, Minen {id, x, y, x0, y0, t: Sekunden bis scharf, von}
     const links = [];       // Verbindungen {id, a: Turm, b: Turm}
     const meteore = [];     // angekündigte Einschläge
     let nextId = 1, coin = 0;
@@ -151,7 +160,7 @@
       energy: opts.start || R.start,
       hull: opts.hull || R.hull, maxHull: opts.hull || R.hull, 
       wave: 0, waveCount: anzahl,
-      towers, enemies, shots, events, strikes, holes, fluege, feuer, links, wachen, kugeln, kraefte, bord,
+      towers, enemies, shots, events, strikes, holes, fluege, feuer, links, wachen, kugeln, minen, kraefte, bord,
       funde, form, fundNr: 0, angebot: null, // Funde: genommen, laufende Nummer, Auswahl
       ort, himmel: null, himmelPlan: plan, meteore, not: 0, kuppel: 0,
       abilities: {}, freeze: 0, score: 0, tally: {}, kombis: {}, titanen: [], kills: 0,
@@ -225,7 +234,7 @@
         // ab hier intern
         def: D, len, rest: len - d, seg: 0, wave, reward: D.reward * (gross ? 4 : 1) * teil(wave), bites: D.bites * (gross ? 2 : 1), speed: D.speed * R.tempo * (affix.speed || 1) * (gross ? 0.8 : 1) * (D.boss || type === 'segment' ? 1 : 0.94 + 0.12 * rng()), armor,
         lane: 0, zoegert: 1, wantSlow: 0, vuln: 0, seen: false, stunPause: 0, push: 0, pushN: 0, pushPause: 0, inc: 0,
-        tJump: 0, tGhost: 0, tStomp: 0, tSummon: 0, tHeal: 0, tJam: 0, healed: 0, front: null, gap: 0, burnBy: null, leaked: false, mark: 0, auf: 0
+        tJump: 0, tGhost: 0, tStomp: 0, tSummon: 0, tHeal: 0, tJam: 0, healed: 0, front: null, gap: 0, burnBy: null, leaked: false, mark: 0, auf: 0, sog: 0, sogZu: 0
       };
       // Rudel laufen abwechselnd links und rechts versetzt, Schweres und Schienenfahrzeuge mittig
       if (!e.boss && type !== 'segment' && !gross) e.lane = ((spur = (spur + 1) % 3) - 1 + (rng() - 0.5) * 0.5) * (D.r < 0.22 ? 0.27 : D.r < 0.3 ? 0.2 : D.r < 0.38 ? 0.1 : 0.04);
@@ -355,6 +364,8 @@
       if (s.vsCold && (e.slow > 0.05 || e.stun > 0 || g.freeze > 0)) d *= 1 + s.vsCold;
       const kalt = e.slow > 0.05 || g.freeze > 0;
       if (t.k.splittereis && kalt && t.kind === 'moerser') d *= 1.3;
+      if (t.k.kollaps && e.sog > 0 && t.kind === 'moerser') { d *= 1.7; wirkt('kollaps', t, e.x, e.y, e.h); }
+      if (t.k.dampf && kalt && t.kind === 'brenner') { d *= 1.4; wirkt('dampf', t, e.x, e.y, e.h); }
       if (t.k.plasmasturm) { if (t.kind === 'nova') { if (e.auf <= 0) wirkt('plasmasturm', t, e.x, e.y, e.h); e.auf = 2.5; } else if (t.kind === 'tesla' && e.auf > 0) d *= 1.6; }
       const cr = s.crit + (e.mark > 0 ? 0.3 : 0);
       if (cr && rng() < cr) { d *= s.critMul; warCrit = true; if (e.mark > 0) wirkt('markierung', t, e.x, e.y, e.h); }
@@ -437,29 +448,17 @@
     g.price = (kind, lvl, branch) => { const T = TD.turm(kind); return T.titan ? 0 : TD.price((branch ? T[branch].lv[lvl - 3] : T.lv[lvl - 1]).cost, eff(kind)); };
     // Der nächste Turm im Umkreis r um (x, y)
     g.turmBei = function (x, y, r, ohne) { let b = null, bd = r * r; for (const t of towers) { const d = TD.dist2(t.x, t.y, x, y); if (t !== ohne && d < bd) { bd = d; b = t; } } return b; };
-    /* ---------- Freie Plätze ---------- */
-    const nb = {};
+    /* ---------- Felder: Türme stehen immer in der Mitte eines Feldes (ganze Zahlen) ---------- */
     g.frei = function (x, y, ohne) { // null = hier kann ein Turm stehen
-      const e = 1e-4; if (!(x >= NAH.rand - 0.5 - e && y >= NAH.rand - 0.5 - e && x <= TD.COLS - 0.5 - NAH.rand + e && y <= TD.ROWS - 0.5 - NAH.rand + e)) return 'rand';
-      if (geo.naechst(x, y, nb).d < NAH.bahn - e || TD.dist2(x, y, L.goal[0], L.goal[1]) < (NAH.kern - e) * (NAH.kern - e)) return 'weg';
-      for (const t of towers) if (t !== ohne && TD.dist2(t.x, t.y, x, y) < (NAH.turm - e) * (NAH.turm - e)) return 'besetzt';
-      for (const q of geo.steine) if (TD.dist2(q.x, q.y, x, y) < (q.r + 0.38 - e) * (q.r + 0.38 - e)) return 'besetzt';
+      const X = Math.round(x), Y = Math.round(y); if (Math.abs(X - x) > 1e-6 || Math.abs(Y - y) > 1e-6 || !(X >= 0 && Y >= 0 && X < TD.COLS && Y < TD.ROWS)) return 'rand';
+      const f = geo.sperre[Y * TD.COLS + X]; if (f) return f;
+      for (const t of towers) if (t !== ohne && t.x === X && t.y === Y) return 'besetzt';
       return null;
     };
-    /* Nächste erlaubte Stelle zu (x, y): schiebt sich sanft von allem weg, was im Weg ist. Gelingt das nicht (enge Stellen), sucht sie ringsum. */
-    g.platz = function (x, y, ohne) {
-      const x0 = x, y0 = y, X0 = NAH.rand - 0.5, X1 = TD.COLS - 0.5 - NAH.rand, Y1 = TD.ROWS - 0.5 - NAH.rand;
-      const weg = (px, py, r) => { let dx = x - px, dy = y - py, d = Math.hypot(dx, dy); if (d >= r) return; if (d < 1e-6) { dx = 0; dy = 1; d = 1; } x = px + dx / d * r; y = py + dy / d * r; };
-      const rund = v => Math.round(v * 1000) / 1000, gut = () => { x = rund(x); y = rund(y); return !g.frei(x, y, ohne); };
-      x = TD.clamp(x, X0, X1); y = TD.clamp(y, X0, Y1); if (gut()) return { x, y };
-      for (let i = 0; i < 14; i++) {
-        geo.naechst(x, y, nb); if (nb.d < 1e-5) { x += Math.sin(nb.a) * 1e-3; y -= Math.cos(nb.a) * 1e-3; } weg(nb.x, nb.y, NAH.bahn + 0.002); weg(L.goal[0], L.goal[1], NAH.kern + 0.002);
-        for (const t of towers) if (t !== ohne) weg(t.x, t.y, NAH.turm + 0.002);
-        for (const q of geo.steine) weg(q.x, q.y, q.r + 0.382);
-        x = TD.clamp(x, X0, X1); y = TD.clamp(y, X0, Y1); if (gut()) return { x, y };
-      }
-      for (let r = 0.1; r < 4; r += 0.1) for (let i = 0, n = Math.ceil(8 + r * 16); i < n; i++) { x = x0 + Math.cos(i / n * 6.2832) * r; y = y0 + Math.sin(i / n * 6.2832) * r; if (gut()) return { x, y }; }
-      return null;
+    // Das nächste freie Feld zu (x, y). halt = bisheriges Zielfeld: bleibt es fast genauso nah, wechselt das Ziel nicht (sonst flackert es an der Grenze)
+    g.platz = function (x, y, ohne, halt) {
+      let b = null, bd = 1e9; for (const p of geo.plaetze) { const d = Math.hypot(p.x - x, p.y - y) - (halt && halt.x === p.x && halt.y === p.y ? 0.12 : 0); if (d < bd && !g.frei(p.x, p.y, ohne)) { bd = d; b = p; } }
+      return b && { x: b.x, y: b.y };
     };
     g.canBuild = function (kind) {
       if (!TD.TOWERS[kind] || !deck.includes(kind)) return 'gesperrt';
@@ -470,7 +469,7 @@
     function addTower(kind, x, y) {
       const t = {
         id: nextId++, kind, lvl: 1, branch: null, x, y, aim: Math.PI / 2, target: null, mode: 'erster',
-        spent: 0, kills: 0, dmgDone: 0, cd: 0, stun: 0, haste: 0, beams: [], heat: 0, stats: g.statsAt(kind, 1, null, x, y), k: {}, links: [], kette: 1, feld: null, flug: 0, schub: 0,
+        spent: 0, kills: 0, dmgDone: 0, cd: 0, stun: 0, haste: 0, beams: [], schwarm: [], glut: 0, heat: 0, stats: g.statsAt(kind, 1, null, x, y), k: {}, links: [], kette: 1, feld: null, flug: 0, schub: 0,
         // intern
         salve: 0, rest: 0, fresh: 0, dmgBuff: 0, tok: HIT_RATE, tFire: 0, tPush: 0, beamHeat: [], beamAcc: [], tHit: 0, tSeek: 0
       };
@@ -497,12 +496,12 @@
     const titanAus = (a, b) => a.lvl === TD.MAX_LVL && b.lvl === TD.MAX_LVL && a.links.some(l => l.a === b || l.b === b) ? TD.titanVon(a.kind, b.kind) : null;
     // Welcher Titan ließe sich jetzt aus t machen? → { ziel, titan } oder null
     g.titanVon = t => { for (const l of t.links) { const o = l.a === t ? l.b : l.a, T = titanAus(t, o); if (T) return { ziel: o, titan: T }; } return null; };
-    /* Ziehen: die eine Stelle, die sagt, was geht. q = { karte: Turmart } oder { turm: Turm }, (x, y) = wohin der Finger zeigt.
+    /* Ziehen: die eine Stelle, die sagt, was geht. q = { karte: Turmart } oder { turm: Turm }, dazu halt = bisheriges Zielfeld; (x, y) = wohin der Finger zeigt.
        → { art: 'bauen' | 'versetzen' | 'titan' | null, grund, x, y: wo er stehen wird, kosten, ziel, titan } */
     g.ziehen = function (q, x, y) {
       const t = q.turm; if (t && towers.indexOf(t) < 0) return { art: null, grund: 'weg' };
       if (t) { const o = g.turmBei(x, y, GRIFF, t), T = o && titanAus(t, o); if (T) return { art: 'titan', grund: null, x: o.x, y: o.y, ziel: o, titan: T }; }
-      const p = g.platz(x, y, t); if (!p) return { art: null, grund: 'voll' };
+      const p = g.platz(x, y, t, q.halt); if (!p) return { art: null, grund: 'voll' };
       return t ? { art: 'versetzen', grund: null, x: p.x, y: p.y } : { art: 'bauen', grund: g.canBuild(q.karte), x: p.x, y: p.y, kosten: g.price(q.karte, 1, null) };
     };
     // Führt aus, was ziehen() meldet → Turm oder null
@@ -512,6 +511,7 @@
     };
     g.titan = function (t) { const z = !over() && g.titanVon(t); return z ? titan(t, z.ziel, z.titan) : null; };
     function versetze(t, x, y) {
+      if (t.x === x && t.y === y) return t; // zurück auf das eigene Feld: abgebrochen, kostet nichts
       emit({ t: 'versetzt', tower: t, x0: t.x, y0: t.y }); t.x = x; t.y = y; t.flug = R.flug; t.target = null; dropBeams(t);
       if (g.state !== 'bereit') g.zahl.versetzt++;
       netz(true, t); neuRechnen(); return t;
@@ -520,7 +520,7 @@
     function raus(t, erb) {
       towers.splice(towers.indexOf(t), 1); dropBeams(t); t.target = null;
       const n = erb || null; for (const s of shots) if (s.tower === t) s.tower = n; for (const e of enemies) if (e.burnBy === t) e.burnBy = n;
-      for (const q of feuer) if (q.von === t) q.von = n; for (const q of kugeln) if (q.von === t) q.von = n; for (const q of knalle) if (q.t === t) q.t = n;
+      for (const q of feuer) if (q.von === t) q.von = n; for (const q of kugeln) if (q.von === t) q.von = n; for (const q of holes) if (q.von === t) q.von = n; for (let i = minen.length - 1; i >= 0; i--) if (minen[i].von === t) { if (n) minen[i].von = n; else minen.splice(i, 1); } for (const q of knalle) if (q.t === t) q.t = n;
     }
     function erbe(a, b) { a.spent += b.spent; a.fresh += b.fresh; a.kills += b.kills; a.dmgDone += b.dmgDone; a.stun = 0; a.schub = R.schub; a.cd = 0; }
     // Die Wucht, wenn ein Titan entsteht: wirft und trifft alles ringsum
@@ -799,7 +799,7 @@
           s.h += s.vh * DT - GRAVITY * DT * DT / 2;
           s.vh -= GRAVITY * DT;
           if (s.life <= 0) {
-            s.x = s.tx; s.y = s.ty; s.h = 0.1;
+            s.x = s.tx; s.y = s.ty; s.h = 0.1; if (s.kind === 'loch') { if (s.tower) sogAuf(s); s.dead = true; continue; }
             blast(s, s.x, s.y, s.splash, s.dmg, 'explosiv', !!s.stats.air, true);
             if (s.kind === 'plasma' && s.stats.cluster) burst(s);
             s.dead = true;
@@ -901,6 +901,9 @@
       if (kind === 'anker' || kind === 'relais') return;
       const st = t.stats, speed = Math.max(0.2, 1 + t.haste) * (t.schub > 0 || g.not > 0 ? 2 : 1) * (g.himmel && g.himmel.id === 'sonne' && st.type === 'energie' ? TD.HIMMEL.sonne.tempo : 1);
       if (kind === 'laser') return laserStep(t, st, speed);
+      if (kind === 'brenner') return brennerStep(t, st, speed);
+      if (kind === 'hangar') return hangarStep(t, st, speed);
+      if (kind === 'miner') return minerStep(t, st, speed);
       if (t.cd > 0) t.cd -= DT * speed;
       if (!enemies.length) { t.target = null; return; }
       if (kind === 'nova') return novaStep(t, st);
@@ -929,7 +932,8 @@
         const n = st.multi > 1 ? seek(t, st.range, Math.min(8, st.multi), true) : 0;
         if (n) for (let i = 0; i < n; i++) firePuls(t, picks[i]); else firePuls(t, e);
         fireEvent(t, 'puls');
-      } else if (kind === 'moerser') { for (let i = 0; i < st.multi; i++) firePlasma(t, e, m || i); fireEvent(t, 'plasma'); }
+      } else if (kind === 'gravi') { fireLoch(t, e); fireEvent(t, 'loch'); }
+      else if (kind === 'moerser') { for (let i = 0; i < st.multi; i++) firePlasma(t, e, m || i); fireEvent(t, 'plasma'); }
       else if (kind === 'tesla') {
         fireEvent(t, 'blitz');
         emit({ t: 'arc', pts: [t.x, t.y, TD.muzzleHeight(t.kind, t.lvl, t.branch) + 0.12, e.x, e.y, e.h + e.r], kind });
@@ -943,6 +947,60 @@
         fireEvent(t, st.strongest ? 'brecher' : 'rakete');
       }
     }
+
+    /* Sonnenbrenner: solange etwas in Reichweite ist, steht die Flamme (t.glut 0…1). Trifft alles im Kegel. */
+    function brennerStep(t, st, speed) {
+      if (t.cd > 0) t.cd -= DT * speed;
+      const e = t.target = enemies.length && seek(t, st.range, 1, false) ? picks[0] : null; t.glut = TD.clamp(t.glut + (e ? 6 : -5) * DT, 0, 1);
+      if (!e || !turn(t, e.x, e.y) || t.cd > 0) return;
+      t.cd += 1 / st.rate; if (t.tFire <= 0) { t.tFire = 0.45; fireEvent(t, 'flamme'); }
+      const n = enemies.length, dmg = st.dmg * (1 + t.dmgBuff), ux = Math.cos(t.aim), uy = Math.sin(t.aim), c = Math.cos(st.kegel);
+      for (let i = 0; i < n; i++) { // Der Kegel ist um den Gegnerradius breiter
+        const o = enemies[i], dx = o.x - t.x, dy = o.y - t.y, d = Math.hypot(dx, dy), l = dx * ux + dy * uy; if (o.dead || (o.ghost && !o.seen) || d > st.range + o.r * 0.5) continue;
+        if (l < d * c && !(l > 0 && Math.abs(dx * uy - dy * ux) < o.r + l * Math.tan(st.kegel))) continue; treffer(t, o, dmg, 'explosiv', 0.16, false, 'flamme');
+      }
+    }
+    /* Drohnenhangar: Jede Drohne verfolgt ihr eigenes Ziel und kreist sonst um den Hangar. */
+    const DROHNEN_TEMPO = 3.6;
+    function hangarStep(t, st, speed) {
+      const Q = t.schwarm, n = st.drohnen + (t.k.geschwader ? 1 : 0), m = enemies.length ? seek(t, st.range, Math.min(8, n), false) : 0, dmg = st.dmg * (1 + t.dmgBuff); t.target = m ? picks[0] : null;
+      const Z = m ? picks.slice(0, m) : null; while (Q.length < n) Q.push({ x: t.x, y: t.y, cd: 0.3 * Q.length, a: 0 }); Q.length = n; t.rest = (t.rest + DT * 1.7) % 6.283185307179586;
+      for (let i = 0; i < n; i++) {
+        const q = Q[i], e = Z && Z[i % m], w = t.rest * (e ? 1.6 : 1) + i * 2.4, r = e ? 0.6 : 0.42 + 0.1 * (i % 3), zx = (e ? e.x : t.x) + Math.cos(w) * r, zy = (e ? e.y : t.y) + Math.sin(w) * r, dx = zx - q.x, dy = zy - q.y, d = Math.hypot(dx, dy), s = Math.min(d, DROHNEN_TEMPO * DT * (d > 1 ? 1.3 : 1));
+        if (d > 1e-6) { q.x += dx / d * s; q.y += dy / d * s; } q.a = e ? Math.atan2(e.y - q.y, e.x - q.x) : Math.atan2(dy, dx); if (q.cd > 0) q.cd -= DT * speed;
+        if (!e || e.dead || q.cd > 0 || TD.dist2(q.x, q.y, e.x, e.y) > 1.1) continue;
+        q.cd = 1 / st.rate; if (t.k.geschwader) { q.cd *= 0.8; wirkt('geschwader', t, q.x, q.y, 0.9); } emit({ t: 'drohne', tower: t, x: q.x, y: q.y, tx: e.x, ty: e.y, th: e.h + e.r, schwer: !!st.splash });
+        if (st.splash) { const S = { stats: st, tower: t, kind: 'bordrakete' }; blast(S, e.x, e.y, st.splash, dmg, 'kinetik', true, true); } else treffer(t, e, dmg, 'kinetik', 0.5, true, 'puls');
+      }
+    }
+    /* Minenleger: legt nach und nach Minen auf die Bahn in Reichweite, bis der Vorrat liegt. */
+    function minerStep(t, st, speed) {
+      if (t.cd > 0) { t.cd -= DT * speed; return; } let n = 0, fern = null; for (const q of minen) if (q.von === t) { n++; if (!fern && TD.dist2(q.x, q.y, t.x, t.y) > (st.range + 0.2) ** 2) fern = q; } if (n >= st.vorrat && !fern) return; t.cd = 0.2;
+      for (let i = 0; i < 10; i++) {
+        const a = rng() * 6.283, r = Math.sqrt(rng()) * st.range; geo.naechst(t.x + Math.cos(a) * r, t.y + Math.sin(a) * r, nb); const p = geo.paths[nb.p], x = nb.x - Math.sin(nb.a) * (rng() - 0.5) * 0.3, y = nb.y + Math.cos(nb.a) * (rng() - 0.5) * 0.3;
+        if (TD.dist2(x, y, t.x, t.y) > st.range * st.range || nb.s < 1.4 || p.len - nb.s < 0.8 || minen.some(q => TD.dist2(q.x, q.y, x, y) < 0.09)) continue;
+        if (n >= st.vorrat) minen.splice(minen.indexOf(fern), 1); // nach dem Versetzen ziehen die alten Minen nach und nach mit um
+        minen.push({ id: nextId++, x, y, x0: t.x, y0: t.y, t: 0.55, von: t }); t.aim = Math.atan2(y - t.y, x - t.x); t.cd = 1 / st.rate; fireEvent(t, 'mine'); return;
+      }
+    }
+    const nb = {};
+    function minenStep() {
+      for (let i = minen.length - 1; i >= 0; i--) {
+        const q = minen[i], t = q.von; if (q.t > 0) { q.t -= DT; continue; } if (!enemies.some(e => !e.dead && !e.fly && e.jump <= 0 && (!e.ghost || e.seen) && TD.dist2(e.x, e.y, q.x, q.y) < (e.r + 0.12) * (e.r + 0.12))) continue;
+        minen.splice(i, 1); const st = t.stats, dmg = st.dmg * (1 + t.dmgBuff), n = enemies.length; let erster = null; emit({ t: 'boom', x: q.x, y: q.y, r: st.splash, kind: st.stunBase ? 'schockmine' : 'mine' });
+        for (let j = 0; j < n; j++) {
+          const e = enemies[j], w = st.splash + e.r * 0.5, d2 = TD.dist2(e.x, e.y, q.x, q.y); if (e.dead || e.fly || d2 > w * w) continue;
+          if (st.schild && e.shield > 0) { e.shield = Math.max(0, e.shield - st.schild); emit({ t: 'shield', enemy: e, left: Math.ceil(e.shield) }); }
+          treffer(t, e, dmg * (1 - 0.4 * Math.sqrt(d2) / w), 'explosiv', 1, !erster, 'mine'); if (st.stunBase && !e.dead) stunEnemy(e, st.stunBase); erster = erster || e;
+        }
+        if (erster && t.k.elektromine) { blitz(t, erster, dmg * 0.6, 4, 1.7); wirkt('elektromine', t, q.x, q.y, 0.1); }
+      }
+    }
+    // Gravitationswerfer: Kugel im Bogen, am Ziel öffnet sich ein kleines Schwarzes Loch
+    function fireLoch(t, e) {
+      const time = leadPlasma(t, e), s = shoot('loch', t, t.x, t.y, TD.muzzleHeight(t.kind, t.lvl, t.branch) + 0.1); s.dmg = t.stats.dmg * (1 + t.dmgBuff); s.splash = t.stats.sog; s.r = 0.13; lob(s, ahead.x, ahead.y, time);
+    }
+    function sogAuf(s) { const st = s.tower.stats; holes.push({ id: nextId++, x: s.x, y: s.y, r: s.splash, t: st.dauer, dps: s.dmg, von: s.tower, klein: true, knall: (st.knall || 0) * (1 + s.tower.dmgBuff) }); emit({ t: 'sog', x: s.x, y: s.y, r: s.splash }); }
 
     // Titanen, die nicht schießen, sondern schlagen: Blitzkrone und Sonnenlanze
     function titanStep(t, st) {
@@ -1055,6 +1113,7 @@
         }
         if (e.mark > 0) e.mark -= DT;
         if (e.auf > 0) e.auf -= DT;
+        if (e.sog > 0) e.sog -= DT; if (e.sogZu > 0) e.sogZu -= DT;
         if (frozen) continue;
         if (e.frostT > 0) e.frostT -= DT;
         if (affix.regen && e.hp < e.maxHp && e.burn <= 0) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * affix.regen * (e.boss || e.gross ? 0.3 : 1) * DT);
@@ -1223,7 +1282,12 @@
         q.t -= DT;
         for (let j = 0; j < n; j++) {
           const e = enemies[j];
-          if (e.dead || e.front || TD.dist2(e.x, e.y, q.x, q.y) > q.r * q.r) continue;
+          if (e.dead || TD.dist2(e.x, e.y, q.x, q.y) > (q.r + (q.klein ? e.r * 0.4 : 0)) ** 2) continue;
+          if (q.klein) { // vom Gravitationswerfer: schwächer, und wer gerade frei kam, wird nicht gleich wieder gehalten
+            if (!e.front) { e.frost = Math.max(e.frost, e.sogZu > 0 ? 0.2 : 0.55); e.frostT = Math.max(e.frostT, 0.15); if (e.sogZu <= 0 && !e.boss && !e.gross && !e.fly) { const dir = Math.cos(e.a) * (q.x - e.x) + Math.sin(e.a) * (q.y - e.y); e.d = Math.max(0, Math.min(e.len - 0.1, e.d + TD.clamp(dir * 1.6, -1, 1) * 1.1 * DT)); } }
+            e.sog = 0.12; if (q.t <= DT) e.sogZu = 2.2; hurt(e, q.dps * DT * (q.von && q.von.stats.crit ? 1 + q.von.stats.crit : 1), 'energie', q.von, LIGHT_SHIELD * DT); continue;
+          }
+          if (e.front) continue;
           e.frost = Math.max(e.frost, 0.75); e.frostT = Math.max(e.frostT, 0.15);
           if (!e.boss && !e.gross) { // zieht entlang der eigenen Bahn zur Mitte
             const dir = Math.cos(e.a) * (q.x - e.x) + Math.sin(e.a) * (q.y - e.y);
@@ -1231,7 +1295,10 @@
           }
           hurt(e, q.dps * DT, 'energie', null, 2 * DT);
         }
-        if (q.t <= 0) { holes.splice(i, 1); emit({ t: 'lochEnde', x: q.x, y: q.y }); }
+        if (q.t <= 0) {
+          holes.splice(i, 1); emit({ t: 'lochEnde', x: q.x, y: q.y, klein: q.klein, knall: !!q.knall });
+          if (q.knall) { emit({ t: 'boom', x: q.x, y: q.y, r: q.r, kind: 'implosion' }); const n = enemies.length; for (let j = 0; j < n; j++) { const e = enemies[j]; if (!e.dead && TD.dist2(e.x, e.y, q.x, q.y) < q.r * q.r) { if (q.von) treffer(q.von, e, q.knall, 'energie', 1, false, 'implosion'); else hurt(e, q.knall, 'energie', null); } } }
+        }
       }
     }
 
@@ -1322,6 +1389,7 @@
       }
       else for (let i = fluege.length - 1; i >= 0; i--) { const q = fluege[i]; q.d += (kraefte.ueberflug || TD.ABILITIES.ueberflug).tempo * DT; if (q.d > q.len + 7) fluege.splice(i, 1); } // nach der Welle leer ausfliegen
       for (let i = 0; i < towers.length; i++) towerStep(towers[i]);
+      if (minen.length) minenStep();
       if (shots.length) shotStep();
       if (busy) { sweep(); checkWaves(); }
     };
@@ -1353,14 +1421,14 @@
       for (const t of towers) t.beams.forEach((e, i) => { if (e.dead && t.beamHeat[i] > (t.rest || 0)) t.rest = t.beamHeat[i]; }); // wie im nächsten Schritt: Hitze toter Ziele bleibt
       const live = enemies.filter(e => !e.dead), at = (list, o) => o ? list.indexOf(o) : -1;
       return JSON.parse(JSON.stringify({
-        v: 6, rng: rng.state(), spur, time: g.time, wave: g.wave, energy: g.energy, coin, hull: g.hull, maxHull: g.maxHull, state: g.state,
+        v: TD.STAND, rng: rng.state(), spur, time: g.time, wave: g.wave, energy: g.energy, coin, hull: g.hull, maxHull: g.maxHull, state: g.state,
         score: g.score, nextId, freeze: g.freeze, funde, fundNr: g.fundNr, angebot: g.angebot, kette: g.kette, zahl: g.zahl, titanen: g.titanen,
         kills: g.kills, tally: g.tally, kombis: g.kombis,
         abilities: bord.reduce((o, id) => { o[id] = g.abilities[id].left; return o; }, {}),
         himmel: g.himmel, not: g.not, meteore, kuppel: g.kuppel, wachen, kugeln: kugeln.map(q => Object.assign({}, q, { von: at(towers, q.von) })), links: links.map(l => [l.id, at(towers, l.a), at(towers, l.b)]),
-        strikes, holes, fluege, feuer: feuer.map(q => Object.assign({}, q, { von: at(towers, q.von) })),
+        strikes, holes: holes.map(q => Object.assign({}, q, { von: at(towers, q.von) })), minen: minen.map(q => Object.assign({}, q, { von: at(towers, q.von) })), fluege, feuer: feuer.map(q => Object.assign({}, q, { von: at(towers, q.von) })),
         knalle: knalle.map(q => ({ x: q.x, y: q.y, dmg: q.dmg, zeit: q.zeit, eis: q.eis, t: at(towers, q.t) })),
-        towers: towers.map(t => Object.assign(pick(t, TOWER_KEYS), { x: t.x, y: t.y, target: at(live, t.target), beams: t.beams.map(e => at(live, e)).filter(i => i >= 0), beamHeat: t.beamHeat.filter((q, i) => !t.beams[i].dead), beamAcc: t.beamAcc.filter((q, i) => !t.beams[i].dead) })),
+        towers: towers.map(t => Object.assign(pick(t, TOWER_KEYS), { x: t.x, y: t.y, schwarm: t.schwarm.length ? t.schwarm : undefined, target: at(live, t.target), beams: t.beams.map(e => at(live, e)).filter(i => i >= 0), beamHeat: t.beamHeat.filter((q, i) => !t.beams[i].dead), beamAcc: t.beamAcc.filter((q, i) => !t.beams[i].dead) })),
         enemies: live.map(e => Object.assign(pick(e, ENEMY_KEYS), { front: at(live, e.front), burnBy: at(towers, e.burnBy) })),
         shots: shots.map(s => Object.assign(pick(s, SHOT_KEYS), { tower: at(towers, s.tower), target: at(live, s.target) })),
         runs,
@@ -1368,7 +1436,7 @@
       }));
     };
     rechneFunde();
-    if (saved && saved.v === 6) load(JSON.parse(JSON.stringify(saved)));
+    if (saved && saved.v === TD.STAND) load(JSON.parse(JSON.stringify(saved)));
     function load(q) {
       for (const k of ['time', 'wave', 'energy', 'hull', 'maxHull', 'score', 'freeze', 'kills', 'fundNr', 'kuppel', 'not', 'kette']) if (typeof q[k] === 'number') g[k] = q[k];
       coin = q.coin || 0; spur = q.spur || 0;
@@ -1397,7 +1465,7 @@
       (q.towers || []).forEach((s, i) => {
         const t = T[i];
         if (!t) return;
-        t.target = E[s.target] || null;
+        t.target = E[s.target] || null; for (const o of s.schwarm || []) t.schwarm.push(o);
         (s.beams || []).forEach((j, k) => { if (E[j]) { t.beams.push(E[j]); t.beamHeat.push(s.beamHeat[k] || 0); t.beamAcc.push(s.beamAcc[k] || 0); } });
       });
       for (const s of q.shots || []) {
@@ -1409,7 +1477,8 @@
       for (const o of q.fluege || []) fluege.push(o);
       for (const o of q.feuer || []) feuer.push(Object.assign(o, { von: T[o.von] || null }));
       for (const o of q.strikes || []) strikes.push(o);
-      for (const o of q.holes || []) holes.push(o);
+      for (const o of q.holes || []) holes.push(Object.assign(o, { von: T[o.von] || null }));
+      for (const o of q.minen || []) if (T[o.von]) minen.push(Object.assign(o, { von: T[o.von] }));
       for (const o of q.knalle || []) knalle.push(Object.assign(o, { t: T[o.t] || null }));
       for (const o of q.kugeln || []) kugeln.push(Object.assign(o, { von: T[o.von] || null }));
       for (const [id, a, b] of q.links || []) if (T[a] && T[b]) links.push({ id, a: T[a], b: T[b] });

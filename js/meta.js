@@ -6,7 +6,6 @@
   const int = (v, a, b, d) => typeof v === 'number' && isFinite(v) ? Math.floor(TD.clamp(v, a, b)) : d;
   const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, arr = v => Array.isArray(v) ? v : [];
   const ZAHLEN = ['kaempfe', 'siege', 'besiegt', 'gebaut', 'gestuft', 'versetzt', 'titanen'];
-  const SCHAUPLATZ = { aurora: 1, glut: 2, eis: 3, smaragd: 4, station: 5, wrack: 5 }; // Endlos: nach dem Sieg in welchem Level
 
   M.neu = () => ({ level: {}, endlos: {}, deck: TD.TOWERS_START.slice(), kraft: { wahl: TD.ABILITY_START.slice(), st: {} }, titanen: {}, funde: [], gesehen: [], zahl: ZAHLEN.reduce((o, k) => (o[k] = 0, o), {}) });
 
@@ -36,8 +35,8 @@
   M.sterne = p => Object.values(p.level).reduce((s, l) => s + l[0] + l[1] + l[2], 0);
   M.naechstes = p => { for (let i = 1; i <= TD.LEVEL.length; i++) if (!M.sterneVon(p, i, 0)) return i; return TD.LEVEL.length; };
   M.fertig = p => TD.LEVEL.every((q, i) => M.sterneVon(p, i + 1, 0) > 0);
-  M.endlosOffen = (p, sektor) => !!TD.endlosOpts && M.sterneVon(p, SCHAUPLATZ[sektor], 0) > 0;
-  M.endlosAb = sektor => SCHAUPLATZ[sektor];
+  M.endlosOffen = (p, sektor) => M.sterneVon(p, TD.ENDLOS_AB[sektor], 0) > 0;
+  M.endlosAb = sektor => TD.ENDLOS_AB[sektor];
 
   /* ---------- Türme: der erste Sieg in einem Level bringt einen neuen ---------- */
   M.turmAus = kind => TD.TOWERS_START.includes(kind) ? 0 : TD.LEVEL.findIndex(q => q.frei === kind) + 1; // 0 = von Anfang an
@@ -78,7 +77,7 @@
     const da = new Set(); for (const a of arr(q.kraefte)) { const id = obj(a).id; if (TD.ABILITIES[id] && !da.has(id) && k.kraefte.length < TD.BORD) { da.add(id); k.kraefte.push({ id, stufe: int(a.stufe, 1, 3, 1) }); } }
     if (!k.deck.length || !k.kraefte.length) return null;
     if (q.level != null) { if (!TD.LEVEL[q.level - 1]) return null; k.level = q.level; k.stufe = int(q.stufe, 0, 2, 0); k.sektor = TD.LEVEL[q.level - 1].sektor; } else if (TD.endlosOpts && TD.SECTORS[q.sektor]) k.sektor = q.sektor; else return null;
-    if (q.save && typeof q.save === 'object') { const text = JSON.stringify(q.save); if (text.length < 4e5) k.save = JSON.parse(text); }
+    if (q.save && typeof q.save === 'object') { const text = JSON.stringify(q.save); if (text.length < 4e5) k.save = JSON.parse(text); if (k.save && k.save.v !== TD.STAND) return null; } // Zwischenstand nach alten Regeln: lieber neu beginnen als ein leeres Feld
     return k;
   };
   M.kampfOpts = k => Object.assign({}, k.level ? TD.levelOpts(k.level, k.stufe) : TD.endlosOpts(k.sektor, k.seed), { sektor: k.sektor, seed: k.seed, deck: k.deck, kraefte: k.kraefte, resume: k.save });

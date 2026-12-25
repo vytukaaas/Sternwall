@@ -13,16 +13,16 @@
     puls: {
       name: 'Pulsgeschütz', short: 'Schnell, einzeln', air: true, type: 'kinetik', gut: ['schild', 'flieger'], schwach: ['panzer'],
       desc: 'Feuert schnell auf ein Ziel. Knackt Schilde.',
-      lv: [{ cost: 50, dmg: 9, rate: 1.9, range: 2.3 }, { cost: 65, dmg: 16, rate: 2.1, range: 2.45 }],
-      a: { name: 'Drillingspuls', desc: 'Feuert auf mehrere Ziele zugleich.', lv: [{ cost: 130, dmg: 17, rate: 2.2, range: 2.6, multi: 2 }, { cost: 180, dmg: 24, rate: 2.4, range: 2.7, multi: 3 }] },
-      b: { name: 'Railgun', desc: 'Weit und hart, oft kritisch.', lv: [{ cost: 130, dmg: 50, rate: 0.85, range: 3.1, crit: 0.2, critMul: 2.2 }, { cost: 180, dmg: 92, rate: 0.85, range: 3.5, crit: 0.25, critMul: 2.5 }] }
+      lv: [{ cost: 50, dmg: 10.2, rate: 1.9, range: 2.3 }, { cost: 65, dmg: 18.1, rate: 2.1, range: 2.45 }],
+      a: { name: 'Drillingspuls', desc: 'Feuert auf mehrere Ziele zugleich.', lv: [{ cost: 130, dmg: 19.2, rate: 2.2, range: 2.6, multi: 2 }, { cost: 180, dmg: 27.1, rate: 2.4, range: 2.7, multi: 3 }] },
+      b: { name: 'Railgun', desc: 'Weit und hart, oft kritisch.', lv: [{ cost: 130, dmg: 56, rate: 0.85, range: 3.1, crit: 0.2, critMul: 2.2 }, { cost: 180, dmg: 100, rate: 0.85, range: 3.5, crit: 0.25, critMul: 2.5 }] }
     },
     moerser: {
       name: 'Plasmamörser', short: 'Trifft ganze Gruppen', air: false, type: 'explosiv', gut: ['schwarm', 'panzer'], schwach: ['schild'],
       desc: 'Plasmakugel mit Flächenschaden. Nur am Boden.',
-      lv: [{ cost: 80, dmg: 24, rate: 0.62, range: 2.4, splash: 0.85 }, { cost: 105, dmg: 46, rate: 0.67, range: 2.5, splash: 0.92 }],
-      a: { name: 'Erschütterer', desc: 'Riesige Kugel, die Getroffene betäubt.', lv: [{ cost: 210, dmg: 92, rate: 0.52, range: 2.65, splash: 1.12, stunBase: 0.45 }, { cost: 290, dmg: 165, rate: 0.52, range: 2.8, splash: 1.35, stunBase: 0.7 }] },
-      b: { name: 'Streuplasma', desc: 'Jede Kugel platzt in viele kleine.', lv: [{ cost: 210, dmg: 52, rate: 0.75, range: 2.65, splash: 0.9, cluster: 3, clusterDmg: 28, clusterR: 0.5 }, { cost: 290, dmg: 80, rate: 0.85, range: 2.8, splash: 0.95, cluster: 5, clusterDmg: 42, clusterR: 0.55 }] }
+      lv: [{ cost: 80, dmg: 25.4, rate: 0.62, range: 2.4, splash: 0.85 }, { cost: 105, dmg: 49, rate: 0.67, range: 2.5, splash: 0.92 }],
+      a: { name: 'Erschütterer', desc: 'Riesige Kugel, die Getroffene betäubt.', lv: [{ cost: 210, dmg: 98, rate: 0.52, range: 2.65, splash: 1.12, stunBase: 0.45 }, { cost: 290, dmg: 170, rate: 0.52, range: 2.8, splash: 1.35, stunBase: 0.7 }] },
+      b: { name: 'Streuplasma', desc: 'Jede Kugel platzt in viele kleine.', lv: [{ cost: 210, dmg: 55, rate: 0.75, range: 2.65, splash: 0.9, cluster: 3, clusterDmg: 28, clusterR: 0.5 }, { cost: 290, dmg: 85, rate: 0.85, range: 2.8, splash: 0.95, cluster: 5, clusterDmg: 42, clusterR: 0.55 }] }
     },
     anker: {
       name: 'Kryoturm', short: 'Bremst alles', air: true, type: 'feld', gut: ['schnell'],
@@ -34,30 +34,30 @@
     nova: {
       name: 'Novaring', short: 'Rundum, ganz nah', air: false, type: 'kinetik', gut: ['schild', 'schnell'], schwach: ['panzer'],
       desc: 'Trifft ständig alles direkt um sich herum.',
-      lv: [{ cost: 80, dmg: 6.6, rate: 4, range: 1.4 }, { cost: 105, dmg: 11.5, rate: 4, range: 1.5 }],
-      a: { name: 'Supernova', desc: 'Größerer Ring, erwischt auch Flieger.', lv: [{ cost: 210, dmg: 14, rate: 4, range: 1.75, air: true }, { cost: 290, dmg: 21, rate: 4, range: 2.05, air: true }] },
-      b: { name: 'Zerreißer', desc: 'Reißt Panzer dauerhaft auf.', lv: [{ cost: 210, dmg: 18, rate: 4, range: 1.52, shred: 0.03 }, { cost: 290, dmg: 29, rate: 4, range: 1.58, shred: 0.06 }] }
+      lv: [{ cost: 80, dmg: 7.4, rate: 4, range: 1.4 }, { cost: 105, dmg: 12.9, rate: 4, range: 1.5 }],
+      a: { name: 'Supernova', desc: 'Größerer Ring, erwischt auch Flieger.', lv: [{ cost: 210, dmg: 15.7, rate: 4, range: 1.75, air: true }, { cost: 290, dmg: 23.5, rate: 4, range: 2.05, air: true }] },
+      b: { name: 'Zerreißer', desc: 'Reißt Panzer dauerhaft auf.', lv: [{ cost: 210, dmg: 20.2, rate: 4, range: 1.52, shred: 0.03 }, { cost: 290, dmg: 32.5, rate: 4, range: 1.58, shred: 0.06 }] }
     },
     laser: {
       name: 'Prismenlaser', short: 'Strahl durch Panzer', air: true, type: 'energie', gut: ['panzer', 'boss'], schwach: ['schwarm'],
       desc: 'Wird stärker, je länger er ein Ziel hält. Ignoriert Panzer.',
-      lv: [{ cost: 100, dps: 20, range: 2.6, ramp: 2.5, rampTime: 3 }, { cost: 130, dps: 40, range: 2.75, ramp: 2.5, rampTime: 3 }],
-      a: { name: 'Brennpunkt', desc: 'Brennt sich fest, bis zu achtfacher Schaden.', lv: [{ cost: 260, dps: 56, range: 2.9, ramp: 5, rampTime: 5 }, { cost: 360, dps: 86, range: 3.0, ramp: 8, rampTime: 6 }] },
-      b: { name: 'Spektrum', desc: 'Mehrere Strahlen auf einmal.', lv: [{ cost: 260, dps: 34, range: 2.8, ramp: 2, rampTime: 2.5, beams: 3 }, { cost: 360, dps: 45, range: 2.9, ramp: 2, rampTime: 2.5, beams: 5 }] }
+      lv: [{ cost: 100, dps: 24.4, range: 2.6, ramp: 2.5, rampTime: 3 }, { cost: 130, dps: 49, range: 2.75, ramp: 2.5, rampTime: 3 }],
+      a: { name: 'Brennpunkt', desc: 'Brennt sich fest, bis zu achtfacher Schaden.', lv: [{ cost: 260, dps: 68, range: 2.9, ramp: 5, rampTime: 5 }, { cost: 360, dps: 100, range: 3.0, ramp: 8, rampTime: 6 }] },
+      b: { name: 'Spektrum', desc: 'Mehrere Strahlen auf einmal.', lv: [{ cost: 260, dps: 41, range: 2.8, ramp: 2, rampTime: 2.5, beams: 3 }, { cost: 360, dps: 55, range: 2.9, ramp: 2, rampTime: 2.5, beams: 5 }] }
     },
     rakete: {
       name: 'Torpedowerfer', short: 'Weit und wuchtig', air: true, type: 'explosiv', gut: ['flieger', 'boss'], schwach: ['schwarm'],
       desc: 'Sucht sein Ziel über das halbe Feld. Lädt langsam.',
-      lv: [{ cost: 110, dmg: 72, rate: 0.32, range: 3.8, splash: 0.55 }, { cost: 145, dmg: 135, rate: 0.34, range: 4.0, splash: 0.6 }],
-      a: { name: 'Glutsturm', desc: 'Großer Knall, danach brennt es heftig nach.', lv: [{ cost: 285, dmg: 160, rate: 0.35, range: 4.2, splash: 0.9, burnBase: 24 }, { cost: 395, dmg: 235, rate: 0.36, range: 4.4, splash: 1.15, burnBase: 46 }] },
-      b: { name: 'Sternenbrecher', desc: 'Reicht überall hin und trifft das stärkste Ziel.', lv: [{ cost: 285, dmg: 520, rate: 0.15, range: 99, splash: 0.3, strongest: true }, { cost: 395, dmg: 1050, rate: 0.16, range: 99, splash: 0.35, strongest: true }] }
+      lv: [{ cost: 110, dmg: 63, rate: 0.32, range: 3.8, splash: 0.55 }, { cost: 145, dmg: 120, rate: 0.34, range: 4.0, splash: 0.6 }],
+      a: { name: 'Glutsturm', desc: 'Großer Knall, danach brennt es heftig nach.', lv: [{ cost: 285, dmg: 140, rate: 0.35, range: 4.2, splash: 0.9, burnBase: 24 }, { cost: 395, dmg: 210, rate: 0.36, range: 4.4, splash: 1.15, burnBase: 46 }] },
+      b: { name: 'Sternenbrecher', desc: 'Reicht überall hin und trifft das stärkste Ziel.', lv: [{ cost: 285, dmg: 460, rate: 0.15, range: 99, splash: 0.3, strongest: true }, { cost: 395, dmg: 920, rate: 0.16, range: 99, splash: 0.35, strongest: true }] }
     },
     tesla: {
       name: 'Teslaspule', short: 'Blitz springt weiter', air: true, type: 'energie', gut: ['schwarm', 'tarn'], schwach: ['panzer', 'boss'],
       desc: 'Der Blitz springt von Ziel zu Ziel. Trifft Getarnte.',
-      lv: [{ cost: 90, dmg: 25, rate: 1.0, range: 2.1, chain: 2, chainR: 1.45 }, { cost: 115, dmg: 44, rate: 1.05, range: 2.2, chain: 3, chainR: 1.4 }],
-      a: { name: 'Gewitterfront', desc: 'Springt auf sehr viele Ziele.', lv: [{ cost: 235, dmg: 58, rate: 1.1, range: 2.35, chain: 5, chainR: 1.55 }, { cost: 325, dmg: 82, rate: 1.15, range: 2.45, chain: 7, chainR: 1.7 }] },
-      b: { name: 'Lähmspule', desc: 'Blitze können Ziele kurz lähmen.', lv: [{ cost: 235, dmg: 80, rate: 1.05, range: 2.25, chain: 3, chainR: 1.45, stun: 0.18 }, { cost: 325, dmg: 125, rate: 1.05, range: 2.35, chain: 3, chainR: 1.5, stun: 0.3 }] }
+      lv: [{ cost: 90, dmg: 21.5, rate: 1.0, range: 2.1, chain: 2, chainR: 1.45 }, { cost: 115, dmg: 37.8, rate: 1.05, range: 2.2, chain: 3, chainR: 1.4 }],
+      a: { name: 'Gewitterfront', desc: 'Springt auf sehr viele Ziele.', lv: [{ cost: 235, dmg: 50, rate: 1.1, range: 2.35, chain: 5, chainR: 1.55 }, { cost: 325, dmg: 71, rate: 1.15, range: 2.45, chain: 7, chainR: 1.7 }] },
+      b: { name: 'Lähmspule', desc: 'Blitze können Ziele kurz lähmen.', lv: [{ cost: 235, dmg: 69, rate: 1.05, range: 2.25, chain: 3, chainR: 1.45, stun: 0.18 }, { cost: 325, dmg: 110, rate: 1.05, range: 2.35, chain: 3, chainR: 1.5, stun: 0.3 }] }
     },
     relais: {
       name: 'Feldrelais', short: 'Stärkt Nachbarn', air: false, type: 'hilfe', gut: [],
@@ -65,13 +65,48 @@
       lv: [{ cost: 75, range: 1.5, haste: 0.16 }, { cost: 100, range: 1.6, haste: 0.24 }],
       a: { name: 'Übertaktung', desc: 'Nachbarn feuern viel schneller und härter.', lv: [{ cost: 195, range: 1.75, haste: 0.34, dmgBuff: 0.07 }, { cost: 270, range: 1.9, haste: 0.43, dmgBuff: 0.15 }] },
       b: { name: 'Sammelfeld', desc: 'Besiegte in der Nähe bringen mehr Energie.', lv: [{ cost: 195, range: 2.0, haste: 0.27, bountyAura: 0.3 }, { cost: 270, range: 2.3, haste: 0.31, bountyAura: 0.6 }] }
+    },
+    // kegel = halber Öffnungswinkel, burn = Anteil des Schadens, der nachbrennt
+    brenner: {
+      name: 'Sonnenbrenner', short: 'Flammen auf alles davor', air: true, type: 'explosiv', gut: ['schwarm', 'heiler'], schwach: ['schild'],
+      desc: 'Flammenstoß aus nächster Nähe. Trifft alles davor und brennt nach.',
+      lv: [{ cost: 75, dmg: 5.1, rate: 6, range: 1.65, kegel: 0.5, burn: 0.3 }, { cost: 100, dmg: 8.6, rate: 6, range: 1.8, kegel: 0.52, burn: 0.35 }],
+      a: { name: 'Drachenatem', desc: 'Viel weiter und breiter.', lv: [{ cost: 195, dmg: 10.5, rate: 6, range: 2.2, kegel: 0.64, burn: 0.4 }, { cost: 275, dmg: 14.8, rate: 6, range: 2.6, kegel: 0.78, burn: 0.5 }] },
+      b: { name: 'Weißglut', desc: 'Blaue Flamme, die Panzer schmilzt.', lv: [{ cost: 195, dmg: 14.8, rate: 6, range: 1.85, kegel: 0.42, burn: 0.35, shred: 0.035 }, { cost: 275, dmg: 25, rate: 6, range: 1.95, kegel: 0.44, burn: 0.4, shred: 0.06 }] }
+    },
+    // drohnen = wie viele kreisen, rate = Schüsse je Drohne
+    hangar: {
+      name: 'Drohnenhangar', short: 'Jagt weit im Umkreis', air: true, type: 'kinetik', gut: ['flieger', 'heiler', 'stoerer'], schwach: ['panzer'],
+      desc: 'Seine Drohnen fliegen los und jagen, was in die Nähe kommt.',
+      lv: [{ cost: 105, dmg: 8.1, rate: 2.2, range: 3.0, drohnen: 2 }, { cost: 135, dmg: 10.8, rate: 2.3, range: 3.2, drohnen: 3 }],
+      a: { name: 'Schwarmbucht', desc: 'Schickt einen ganzen Schwarm.', lv: [{ cost: 275, dmg: 14.6, rate: 2.4, range: 3.4, drohnen: 5 }, { cost: 380, dmg: 18.4, rate: 2.6, range: 3.6, drohnen: 7 }] },
+      b: { name: 'Jagdstaffel', desc: 'Wenige schwere Jäger mit Bordraketen.', lv: [{ cost: 275, dmg: 67, rate: 0.85, range: 3.6, drohnen: 2, splash: 0.5 }, { cost: 380, dmg: 110, rate: 0.95, range: 3.9, drohnen: 3, splash: 0.6 }] }
+    },
+    // rate = Minen je Sekunde, vorrat = wie viele zugleich liegen
+    miner: {
+      name: 'Minenleger', short: 'Fallen auf der Bahn', air: false, type: 'explosiv', gut: ['panzer', 'schnell'], schwach: ['boss'],
+      desc: 'Legt Minen auf die Bahn in seiner Nähe. Sie bleiben liegen, bis jemand darauftritt.',
+      lv: [{ cost: 85, dmg: 49, rate: 0.68, range: 1.75, splash: 0.7, vorrat: 5 }, { cost: 110, dmg: 90, rate: 0.74, range: 1.9, splash: 0.75, vorrat: 6 }],
+      a: { name: 'Minenteppich', desc: 'Legt doppelt so schnell und viel mehr.', lv: [{ cost: 220, dmg: 98, rate: 1.4, range: 2.1, splash: 0.8, vorrat: 10 }, { cost: 305, dmg: 140, rate: 1.8, range: 2.3, splash: 0.85, vorrat: 14 }] },
+      b: { name: 'Schockminen', desc: 'Lähmen alles ringsum und brechen Schilde.', lv: [{ cost: 220, dmg: 160, rate: 0.74, range: 2.0, splash: 1.0, vorrat: 6, stunBase: 0.8, schild: 6 }, { cost: 305, dmg: 250, rate: 0.81, range: 2.15, splash: 1.15, vorrat: 7, stunBase: 1.2, schild: 12 }] }
+    },
+    // sog = Umkreis des Feldes, dauer = Sekunden, dmg = Schaden je Sekunde darin
+    gravi: {
+      name: 'Gravitationswerfer', short: 'Zieht Gegner zusammen', air: true, type: 'energie', gut: ['schnell', 'tarn'], schwach: ['boss'],
+      desc: 'Wirft kleine Schwarze Löcher: Gegner werden zusammengezogen und festgehalten.',
+      lv: [{ cost: 100, dmg: 15, rate: 0.23, range: 2.5, sog: 0.9, dauer: 1.8 }, { cost: 130, dmg: 26, rate: 0.25, range: 2.7, sog: 1.0, dauer: 2.0 }],
+      a: { name: 'Ereignishorizont', desc: 'Größer, stärker und länger.', lv: [{ cost: 260, dmg: 42, rate: 0.26, range: 2.9, sog: 1.2, dauer: 2.4 }, { cost: 360, dmg: 60, rate: 0.26, range: 3.1, sog: 1.45, dauer: 2.8 }] },
+      b: { name: 'Implosion', desc: 'Am Ende stürzt alles in sich zusammen und explodiert.', lv: [{ cost: 260, dmg: 30, rate: 0.26, range: 2.8, sog: 1.0, dauer: 1.8, knall: 130 }, { cost: 360, dmg: 42, rate: 0.27, range: 2.9, sog: 1.1, dauer: 1.8, knall: 250 }] }
     }
   };
+  // Kurze Namen für die Karten im Kampf
+  for (const [k, n] of Object.entries({ puls: 'Puls', moerser: 'Mörser', anker: 'Kryo', nova: 'Nova', laser: 'Laser', rakete: 'Torpedo', tesla: 'Tesla', relais: 'Relais', brenner: 'Brenner', hangar: 'Drohnen', miner: 'Minen', gravi: 'Gravi' })) TD.TOWERS[k].mini = n;
   TD.MAX_LVL = 4;
+  TD.STAND = 7; // Fassung des Zwischenstands im Kampf; erhöhen, wenn alte Stände nicht mehr passen
 
   /* ---------- Verbindungen ----------
      Zwei verschiedene Türme in Reichweite (RULES.band) spannen ein Seil, höchstens zwei je Turm. So entstehen Ketten: Jeder Turm darin wird mit jedem
-     weiteren stärker. Diese acht Paare können zusammen mehr, alle anderen geben nur Strom weiter. */
+     weiteren stärker. Diese Paare können zusammen mehr, alle anderen geben nur Strom weiter. */
   TD.COMBOS = {
     schockfrost: { a: 'anker', b: 'tesla', name: 'Schockfrost', desc: 'Blitze lähmen Unterkühlte.', farbe: '#A9E8FF' },
     splittereis: { a: 'anker', b: 'moerser', name: 'Splittereis', desc: 'Der Mörser trifft Unterkühlte härter. Sie zerspringen und verletzen Nachbarn.', farbe: '#D6F4FF' },
@@ -80,7 +115,11 @@
     markierung: { a: 'laser', b: 'puls', name: 'Zielmarkierung', desc: 'Alle Türme treffen Laserziele viel öfter kritisch.', farbe: '#FF6F92' },
     plasmasturm: { a: 'nova', b: 'tesla', name: 'Plasmasturm', desc: 'Der Novaring erfasst auch Flieger und lädt sie auf: Blitze treffen Geladene härter.', farbe: '#FFE066' },
     dauerstrahl: { a: 'laser', b: 'relais', name: 'Dauerstrahl', desc: 'Der Laser behält beim Zielwechsel die halbe Hitze.', farbe: '#FF9DB4' },
-    doppelstart: { a: 'rakete', b: 'relais', name: 'Doppelstart', desc: 'Jeder dritte Torpedo kommt doppelt.', farbe: '#7DFFE0' }
+    doppelstart: { a: 'rakete', b: 'relais', name: 'Doppelstart', desc: 'Jeder dritte Torpedo kommt doppelt.', farbe: '#7DFFE0' },
+    dampf: { a: 'anker', b: 'brenner', name: 'Dampfschlag', desc: 'Flammen treffen Unterkühlte viel härter.', farbe: '#FFD9C2' },
+    kollaps: { a: 'gravi', b: 'moerser', name: 'Kollaps', desc: 'Der Mörser trifft Gegner im Loch des Gravitationswerfers viel härter.', farbe: '#B08CFF' },
+    elektromine: { a: 'miner', b: 'tesla', name: 'Elektromine', desc: 'Jede Mine schickt einen Blitz durch die Umstehenden.', farbe: '#8FD0FF' },
+    geschwader: { a: 'hangar', b: 'relais', name: 'Geschwader', desc: 'Eine Drohne mehr, und alle schießen schneller.', farbe: '#A8FFB0' }
   };
   TD.STROM = { name: 'Stromkette', desc: 'Je länger die Kette, desto stärker jeder Turm darin.', farbe: '#7FE9FF' };
   TD.COMBO_ORDER = Object.keys(TD.COMBOS);
@@ -107,9 +146,9 @@
   TD.titanVon = (k, l) => TD.TITAN_ORDER.find(id => { const c = TD.TITANEN[id]; return (c.a === k && c.b === l) || (c.a === l && c.b === k); }) || null;
   TD.turm = kind => TD.TOWERS[kind] || TD.TITANEN[kind]; // Turm oder Titan
 
-  TD.TOWER_ORDER = ['puls', 'moerser', 'anker', 'tesla', 'nova', 'laser', 'rakete', 'relais'];
-  TD.DECK_SIZE = 5;
-  TD.TOWERS_START = ['puls', 'moerser', 'anker', 'tesla', 'laser']; // der Rest kommt mit den Leveln (level.js: frei)
+  TD.TOWER_ORDER = ['puls', 'moerser', 'anker', 'tesla', 'laser', 'rakete', 'nova', 'brenner', 'hangar', 'miner', 'relais', 'gravi'];
+  TD.DECK_SIZE = 12; // alles, was freigeschaltet ist, kommt mit in den Kampf
+  TD.TOWERS_START = ['puls', 'moerser', 'anker', 'tesla', 'laser', 'rakete']; // der Rest kommt mit den Leveln (level.js: frei)
 
   TD.TARGETS = [
     { id: 'erster', name: 'Vorderstes' },
@@ -144,7 +183,7 @@
   TD.ENEMY_ORDER = ['drohne', 'laeufer', 'brecher', 'gleiter', 'waechter', 'spalter', 'springer', 'mechaniker', 'phantom', 'stoerer', 'bomber', 'traeger', 'koloss', 'leviathan', 'koenigin'];
   TD.TAGS = {
     schwarm: { name: 'Schwarm', tipp: 'Flächenschaden hilft' }, panzer: { name: 'Panzer', tipp: 'Kleine Treffer prallen ab' },
-    schild: { name: 'Schilde', tipp: 'Schnellfeuer hilft' }, flieger: { name: 'Flieger', tipp: 'Mörser und Nova verfehlen' },
+    schild: { name: 'Schilde', tipp: 'Schnellfeuer hilft' }, flieger: { name: 'Flieger', tipp: 'Mörser, Nova und Minen verfehlen' },
     tarn: { name: 'Tarnung', tipp: 'Nur Energie trifft' }, schnell: { name: 'Sprung', tipp: 'Bremsen und lähmen' },
     heiler: { name: 'Reparatur', tipp: 'Zuerst ausschalten' }, stoerer: { name: 'Störsender', tipp: 'Früh abfangen' }, boss: { name: 'Boss', tipp: 'Viel Schaden auf ein Ziel' }
   };
@@ -195,8 +234,8 @@
   /* ---------- Allgemeine Werte ---------- */
   TD.RULES = {
     hull: 20, start: 340, sell: 0.75, gut: 0.6, schwach: 0.5, // Bonus gegen die Zielart eines Turms, Abzug gegen seine Schwäche
-    plaetze: 18,                      // Obergrenze für die Leistung, im Spiel praktisch nie erreicht
-    band: 1.75,                       // so weit reicht ein Seil (Mitte zu Mitte)
+    plaetze: 24,                      // Obergrenze für die Leistung, im Spiel praktisch nie erreicht
+    band: 1.5,                        // so weit reicht ein Seil: alle acht Nachbarfelder
     kette: 0.11, kettenMax: 6,        // Zuschlag je weiterem Turm in der Kette, höchstens fünfmal
     tempo: 0.9,                       // Faktor auf das Tempo aller Gegner
     grow: 1.24,                       // Zähigkeit je Welle
@@ -240,7 +279,7 @@
   /* ---------- Himmelsereignisse: in der Planpause angekündigt ---------- */
   TD.HIMMEL = {
     meteor: { name: 'Meteoritenschauer', gut: 'Einschläge treffen Gegner hart', schlecht: 'Getroffene Türme fallen kurz aus', kurz: 'Kreise zeigen, wo es einschlägt.', farbe: '#FF9A4A', time: 15, takt: 1.15, warn: 1.7, r: 0.95, dmg: 70, stun: 2.4 },
-    sonne: { name: 'Sonnensturm', gut: 'Tesla und Laser feuern 40\u00A0% schneller, Schilde brechen', schlecht: 'Superkräfte laden halb so schnell', kurz: 'Tesla und Laser sind jetzt stärker.', farbe: '#FFD166', time: 22, tempo: 1.4, schild: 1.3, laden: 0.5 },
+    sonne: { name: 'Sonnensturm', gut: 'Tesla, Laser und Gravi feuern 40\u00A0% schneller, Schilde brechen', schlecht: 'Superkräfte laden halb so schnell', kurz: 'Tesla, Laser und Gravi sind jetzt stärker.', farbe: '#FFD166', time: 22, tempo: 1.4, schild: 1.3, laden: 0.5 },
     finsternis: { name: 'Finsternis', gut: 'Gegner bringen 60\u00A0% mehr Energie', schlecht: 'Türme sehen 15\u00A0% weniger weit', kurz: 'Mehr Energie, aber weniger Sicht.', farbe: '#9A8CFF', time: 24, gold: 0.6, sicht: 0.85 }
   };
   TD.HIMMEL_ORDER = Object.keys(TD.HIMMEL);
@@ -250,7 +289,7 @@
     mond: { name: 'Geringe Schwerkraft', desc: 'Impuls- und Explosivtürme schießen 12\u00A0% weiter.', reich: 1.12 }
   };
   /* ---------- Besondere Orte auf dem Feld: Wer einen Turm daraufstellt, hat etwas davon ---------- */
-  TD.FELD_R = 0.6;
+  TD.FELD_R = 0.5;
   TD.FELDER = {
     kristall: { name: 'Energiekristall', kurz: '+25\u00A0% Wirkung', desc: 'Der Turm darauf wirkt 25\u00A0% stärker.', farbe: '#5CF0FF', stark: 1.25 },
     quelle: { name: 'Gravitationsquelle', kurz: '+22\u00A0% Reichweite', desc: 'Der Turm darauf reicht 22\u00A0% weiter.', farbe: '#C79BFF', reich: 1.22 },
@@ -321,9 +360,9 @@
   TD.RMAX = TD.RARITY.length - 1;
   // Module einer Klasse wirken in deren Türmen stärker (KLASSE_MAL), passen aber fast überall
   TD.KLASSEN = {
-    impuls: { name: 'Impuls', farbe: '#5CC8FF', tuerme: ['puls', 'nova'], module: ['takter', 'zielrechner', 'doppler', 'zersetzer'] },
-    energie: { name: 'Energie', farbe: '#C79BFF', tuerme: ['tesla', 'laser'], module: ['kettenglied', 'schocker', 'flakrechner', 'verstaerker'] },
-    explosiv: { name: 'Explosiv', farbe: '#FF9A5C', tuerme: ['moerser', 'rakete'], module: ['brandsatz', 'todesknall', 'jagdmodul', 'henker'] },
+    impuls: { name: 'Impuls', farbe: '#5CC8FF', tuerme: ['puls', 'nova', 'hangar'], module: ['takter', 'zielrechner', 'doppler', 'zersetzer'] },
+    energie: { name: 'Energie', farbe: '#C79BFF', tuerme: ['tesla', 'laser', 'gravi'], module: ['kettenglied', 'schocker', 'flakrechner', 'verstaerker'] },
+    explosiv: { name: 'Explosiv', farbe: '#FF9A5C', tuerme: ['moerser', 'rakete', 'brenner', 'miner'], module: ['brandsatz', 'todesknall', 'jagdmodul', 'henker'] },
     feld: { name: 'Feld', farbe: '#6FF2C4', tuerme: ['anker', 'relais'], module: ['linse', 'sparkern', 'kryospule', 'feldspule', 'signalkern'] }
   };
   TD.KLASSE_ORDER = Object.keys(TD.KLASSEN);
