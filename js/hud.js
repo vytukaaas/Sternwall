@@ -9,16 +9,16 @@
   const GREIFEN = 230; // ms Halten auf freiem Feld, bis der Zielring kommt
 
   TD.createHud = function (app, ui) {
-    const U = TD.U, { h, put, flag, stil, nf, kurz, icon, knopf, werteZeile } = U, M = TD.Meta, S = TD.Save, V = () => app.view, G = () => app.game, canvas = document.getElementById('szene');
+    const U = TD.U, { h, put, flag, stil, nf, icon, knopf, werteZeile } = U, M = TD.Meta, S = TD.Save, V = () => app.view, G = () => app.game, canvas = document.getElementById('szene');
     const el = h('div', { class: 'hud', hidden: true });
 
     /* ---------- Oben: nur Anzeigen ---------- */
-    const huelle = h('div', { class: 'wert huelle' }, icon('huelle'), h('b')), welleN = h('b'), wellenBalken = h('i'), wellen = h('div', { class: 'wellen' }, welleN, h('span', { class: 'balken' }, wellenBalken)), kills = h('div', { class: 'wert kills' }, icon('boss'), h('b'));
-    const oben = h('div', { class: 'oben' }, huelle, wellen, kills), ansage = h('div', { class: 'ansage', 'aria-hidden': 'true' }, h('b'), h('span'));
+    const huelle = h('div', { class: 'wert huelle' }, icon('huelle'), h('b')), welleN = h('b'), wellenBalken = h('i'), wellen = h('div', { class: 'wellen' }, welleN, h('span', { class: 'balken' }, wellenBalken)), energie = h('div', { class: 'energie' }, icon('energie'), h('b'));
+    const oben = h('div', { class: 'oben' }, energie, wellen, huelle), ansage = h('div', { class: 'ansage', 'aria-hidden': 'true' }, h('b'), h('span'));
     /* ---------- Unten: Kräfte, Welle, Karten ---------- */
-    const energie = h('div', { class: 'energie' }, icon('energie'), h('b')), kraftBox = h('div', { class: 'kraefte' }), deckBox = h('div', { class: 'deck' }), vorschau = knopf('vorschau', () => wellenAuf(), { 'aria-label': 'Nächste Welle ansehen' });
+    const kraftBox = h('div', { class: 'kraefte' }), deckBox = h('div', { class: 'deck' }), vorschau = knopf('vorschau', () => wellenAuf(), { 'aria-label': 'Nächste Welle ansehen' });
     const los = knopf('los', () => rufen(), null, h('b', null, 'Los')), pause = knopf('rund pause', () => app.pauseMenu(), { 'aria-label': 'Pause' }, icon('pause'));
-    const leiste = h('div', { class: 'griffe' }, pause, energie, vorschau, kraftBox, los), muell = h('div', { class: 'muell' }, icon('muell'), h('b'), h('small')), unten = h('div', { class: 'unten' }, leiste, deckBox, muell);
+    const leiste = h('div', { class: 'griffe' }, pause, vorschau, kraftBox, los), muell = h('div', { class: 'muell' }, icon('muell'), h('b'), h('small')), unten = h('div', { class: 'unten' }, leiste, deckBox, muell);
     /* ---------- Über dem Feld ---------- */
     const zettel = h('div', { class: 'zettel', 'aria-hidden': 'true' }), ring = h('div', { class: 'greifring', 'aria-hidden': 'true' }), tipp = h('div', { class: 'tipp' }), hand = h('div', { class: 'hand', 'aria-hidden': 'true' }), karte = h('section', { class: 'turmkarte', hidden: true }), info = h('section', { class: 'turmkarte welleninfo', hidden: true }), funde = h('section', { class: 'funde', hidden: true, 'aria-label': 'Wähle einen Fund' });
     el.append(oben, ansage, tipp, karte, info, unten, zettel, ring, hand, funde);
@@ -27,16 +27,16 @@
 
     /* ---------- Aufbau je Kampf ---------- */
     function start() { setTimeout(vorzeichnen, 60);
-      const g = G(); wahl = scharf = z = null; zeit = 1; fundAuf = false; fundWarte = 0; vorNr = ''; welleSumme = g.state === 'welle' ? summe(g.wave) : 0; welleWeg = Math.max(0, welleSumme - g.enemies.length); energieZeigt = g.energy; tippJetzt = null; tippUhr = 0; karte.hidden = info.hidden = funde.hidden = true; zettel.className = 'zettel'; ring.className = 'greifring'; ansage.className = 'ansage'; hand.className = 'hand'; tipp.className = 'tipp'; flag(el, 'zieht', false);
+      const g = G(); wahl = scharf = z = null; zeit = 1; fundAuf = false; fundWarte = 0; vorNr = ''; welleSumme = g.state === 'welle' ? summe(g.wave) : 0; welleWeg = Math.max(0, welleSumme - g.enemies.length - g.anmarsch.length); energieZeigt = g.energy; tippJetzt = null; tippUhr = 0; karte.hidden = info.hidden = funde.hidden = true; flag(el, 'offen', false); zettel.className = 'zettel'; ring.className = 'greifring'; ansage.className = 'ansage'; hand.className = 'hand'; tipp.className = 'tipp'; flag(el, 'zieht', false);
       karten = g.deck.map(kind => { const p = h('b'), b = h('button', { type: 'button', class: 'karte', 'aria-label': TD.TOWERS[kind].name }, U.bild('tower', kind, 1, null, 62), h('span', null, TD.TOWERS[kind].mini), h('em', null, icon('blitz'), p), h('i', { class: 'fuell' })); greifbar(b, () => ({ art: 'karte', karte: kind, el: b })); return { kind, b, p }; });
       deckBox.replaceChildren(...karten.map(k => k.b)); { const zwei = karten.length > 6; stil(deckBox, '--n', zwei ? Math.ceil(karten.length / 2) : karten.length); flag(el, 'zwei', zwei); }
       kraefte = g.bord.map(id => { const s = h('small'), b = h('button', { type: 'button', class: 'kraft', 'aria-label': TD.ABILITIES[id].name }, icon(id), s); greifbar(b, () => ({ art: 'kraft', kraft: id, el: b })); return { id, b, s }; });
       kraftBox.replaceChildren(...kraefte.map(k => k.b)); tick(1);
     }
     const summe = n => G().waveInfo(n).reduce((s, q) => s + q.count, 0);
-    function ende() { loslassen(); karte.hidden = true; wahl = null; V().setSelected(null); }
+    function ende() { loslassen(); karteZu(); }
     function messen(W, H, q) {
-      quer = q; const o = oben.getBoundingClientRect(), u = unten.getBoundingClientRect(), s = energie.getBoundingClientRect(), l = S.data.settings.links;
+      quer = q; stil(el, '--uh', q ? '0px' : Math.round(H - unten.getBoundingClientRect().top) + 'px'); const o = oben.getBoundingClientRect(), u = unten.getBoundingClientRect(), s = energie.getBoundingClientRect(), l = S.data.settings.links;
       if (q) V().setInsets(o.bottom + 2, l ? 6 : W - u.left + 4, 6, l ? u.right + 4 : 6); else V().setInsets(o.bottom + 2, 4, H - u.top + 2, 4);
       V().setCoinTarget(s.left + 16, s.top + s.height / 2);
     }
@@ -117,7 +117,7 @@
     const kommt = () => { const g = G(), n = g.wave + 1; return { n, liste: g.waveInfo(n).sort((a, b) => TD.ENEMIES[b.type].w - TD.ENEMIES[a.type].w), wetter: g.himmelPlan && g.himmelPlan[n] }; };
     function vorschauMalen() {
       const g = G(), nr = g.wave + '/' + g.waveCount; if (nr === vorNr) return; vorNr = nr; if (g.wave >= g.waveCount) return vorschau.replaceChildren(); const k = kommt();
-      vorschau.replaceChildren(...[k.wetter && h('i', { class: 'wetter', style: '--z:' + TD.HIMMEL[k.wetter].farbe }, icon(WETTER[k.wetter])), ...k.liste.slice(0, 4 - (k.wetter ? 1 : 0)).map(q => h('i', { class: TD.ENEMIES[q.type].boss ? 'boss' : '' }, U.bild('enemy', q.type, 1, null, 44), h('b', null, q.count > 1 ? String(q.count) : '')))].filter(Boolean));
+      vorschau.replaceChildren(...[k.wetter && h('i', { class: 'wetter', style: '--z:' + TD.HIMMEL[k.wetter].farbe }, icon(WETTER[k.wetter])), ...k.liste.slice(0, 5 - (k.wetter ? 1 : 0)).map(q => h('i', { class: TD.ENEMIES[q.type].boss ? 'boss' : '' }, U.bild('enemy', q.type, 1, null, 44), h('b', null, q.count > 1 ? String(q.count) : '')))].filter(Boolean));
     }
     function wellenAuf() {
       if (!info.hidden) { info.hidden = true; return; } if (!bereit()) return; schliessen(); const g = G(), k = kommt(); if (k.n > g.waveCount) return; lernen('vorschau');
@@ -137,27 +137,32 @@
       if (q.art === 'turm' && q.turm !== wahl) return waehlen(q.turm); if (!schliessen()) V().filmAus();
     }
     // Schließt die oberste Ebene im Kampf → true, wenn etwas offen war
-    function schliessen() { if (!info.hidden) { info.hidden = true; return true; } if (scharf) { scharf.el.classList.remove('an'); scharf = null; tippWeg('karte'); return true; } if (wahl) { wahl = null; karte.hidden = true; V().setSelected(null); return true; } return false; }
+    function schliessen() { if (!info.hidden) { info.hidden = true; return true; } if (scharf) { scharf.el.classList.remove('an'); scharf = null; tippWeg('karte'); return true; } if (wahl) { karteZu(); return true; } return false; }
+    function karteZu() { wahl = null; karte.hidden = true; flag(el, 'offen', false); V().setSelected(null); }
     function zurueck() { if (z) { abbruch(); return true; } if (!fundAuf && schliessen()) return true; app.pauseMenu(); return true; }
     function loslassen() { tippWeg(); if (z) abbruch(); info.hidden = true; if (scharf) schliessen(); }
 
     /* ---------- Turmkarte ---------- */
     let karteNr = '', karteTeile = null, karteWeg = false, wegAb = 0;
-    function waehlen(t) { schliessen(); wahl = t; karteNr = ''; karteWeg = false; karte.hidden = false; karteMalen(); V().setSelected(t); }
+    function waehlen(t) { schliessen(); wahl = t; karteNr = ''; karteWeg = false; karte.hidden = false; flag(el, 'offen', true); karteMalen(); V().setSelected(t); }
     function karteMalen() {
       const g = G(), t = wahl; if (!t) return; if (!g.towers.includes(t)) { schliessen(); return; }
       const O = g.upgradeOptions(t), W = g.titanVon(t), nr = t.id + '/' + t.kind + t.lvl + (t.branch || '') + t.mode + (W ? W.titan : '') + t.kette + t.links.map(l => l.id).join() + Math.round((t.stats.dmg || t.stats.dps || 0) * 10) + Math.round((t.stats.rate || 0) * 100);
       if (nr !== karteNr) {
         if (O.length > 1 && !karteWeg) wegAb = performance.now() + 380; karteWeg = O.length > 1; // Doppeltipp auf „Stufe 2“ darf keinen Weg kaufen
         karteNr = nr; const T = TD.turm(t.kind), titan = !!T.titan, name = t.branch ? T[t.branch].name : T.name, Z = TD.TARGETS.find(q => q.id === t.mode), zielt = !!(t.stats.dmg || t.stats.dps) && !t.stats.strongest && !['nova', 'hangar', 'miner'].includes(t.kind), N = [...new Set(t.links.filter(l => l.id !== 'strom').map(l => l.id))];
-        const stand = h('small'), hoch = O.map(o => { const b = knopf('knopf haupt hoch', () => { if (O.length > 1 && performance.now() < wegAb) return; if (!g.upgrade(t, o.branch)) { ui.toast(GRUND.energie, 'nein', 1200); U.ruckeln(energie); } }, null, O.length > 1 && U.bild('tower', t.kind, o.lvl, o.branch, 48), h('span', null, h('b', null, O.length > 1 ? o.name : 'Stufe ' + o.lvl), O.length > 1 && h('small', null, o.desc)), h('em', null, icon('blitz'), String(o.cost))); return { o, b }; });
-        karteTeile = { stand, hoch };
-        karte.replaceChildren(h('div', { class: 'kopf' }, U.bild('tower', t.kind, t.lvl, t.branch, 56), h('div', null, h('h2', null, name, titan ? null : h('span', { class: 'punkte' }, [1, 2, 3, 4].map(i => h('i', { class: i <= t.lvl ? 'an' : '' })))), stand), zielt && knopf('knopf klein', () => { const i = TD.TARGETS.findIndex(q => q.id === t.mode); g.setMode(t, TD.TARGETS[(i + 1) % TD.TARGETS.length].id); }, null, icon('ziel'), Z ? Z.name : 'Ziel')), werteZeile(t.kind, t.stats),
-          h('div', { class: 'bund' }, t.kette > 1 ? h('span', { style: '--z:' + TD.STROM.farbe }, 'Kette ' + t.kette + ': +' + Math.round(g.kettenBonus(t.kette) * 100) + '\u00A0% Schaden') : h('span', { class: 'leer' }, 'Ohne Verbindung'), N.map(id => h('span', { style: '--z:' + TD.COMBOS[id].farbe }, TD.COMBOS[id].name)), t.feld && h('span', { style: '--z:' + TD.FELDER[t.feld].farbe }, TD.FELDER[t.feld].name)),
-          h('div', { class: 'taten' + (O.length > 1 ? ' zwei' : '') }, hoch.map(q => q.b), W && knopf('knopf haupt hoch titan', () => { const w = g.titanVon(t); if (w) g.titan(t); }, null, h('span', null, h('b', null, 'Zum Titan verschmelzen'), h('small', null, S.p.titanen[W.titan] ? TD.TITANEN[W.titan].name : 'Unbekannter Titan'))), !O.length && !titan && !W && h('p', { class: 'fein' }, TD.TITAN_ORDER.some(id => TD.TITANEN[id].a === t.kind || TD.TITANEN[id].b === t.kind) ? 'Höchststufe. Verbunden mit dem passenden Partner auf Stufe 4 wird ein Titan daraus.' : 'Höchststufe erreicht.')));
+        // Was ein Ausbau bringt: nur die Werte, die sich ändern
+        const mehr = o => { const A = U.werte(t.kind, t.stats), B = o.stats ? U.werte(t.kind, o.stats) : []; return B.map(([n, w]) => { const a = A.find(q => q[0] === n); return a && a[1] !== w ? h('span', null, n + ' ', h('i', null, a[1]), ' → ', h('b', null, w)) : null; }).filter(Boolean); };
+        const hoch = O.map(o => { const b = knopf('knopf haupt hoch', () => { if (O.length > 1 && performance.now() < wegAb) return; if (!g.upgrade(t, o.branch)) { ui.toast(GRUND.energie, 'nein', 1200); U.ruckeln(energie); } }, null, O.length > 1 && U.bild('tower', t.kind, o.lvl, o.branch, 44), h('span', null, h('b', null, O.length > 1 ? o.name : 'Stufe ' + o.lvl), h('small', null, O.length > 1 ? o.desc : mehr(o))), h('em', null, icon('blitz'), String(o.cost))); return { o, b }; });
+        let sicher = 0; const vk = knopf('kk', () => { if (performance.now() < sicher) return verkaufen(t); sicher = performance.now() + 2500; vk.classList.add('sicher'); put(vk.lastChild, 'Sicher?'); setTimeout(() => { vk.classList.remove('sicher'); put(vk.lastChild, '+' + g.sellValue(t)); }, 2500); }, { 'aria-label': 'Verkaufen' }, icon('muell'), h('small', null, '+' + g.sellValue(t)));
+        karteTeile = { hoch };
+        const chips = [t.kette > 1 ? h('span', { style: '--z:' + TD.STROM.farbe }, 'Kette +' + Math.round(g.kettenBonus(t.kette) * 100) + '\u00A0%') : h('span', { class: 'leer' }, 'Ohne Verbindung'), ...N.map(id => h('span', { style: '--z:' + TD.COMBOS[id].farbe }, TD.COMBOS[id].name)), t.feld && h('span', { style: '--z:' + TD.FELDER[t.feld].farbe }, TD.FELDER[t.feld].name)].filter(Boolean);
+        const taten = [...hoch.map(q => q.b), W && knopf('knopf haupt hoch titan', () => { const w = g.titanVon(t); if (w) g.titan(t); }, null, h('span', null, h('b', null, 'Zum Titan verschmelzen'), h('small', null, S.p.titanen[W.titan] ? TD.TITANEN[W.titan].name : 'Unbekannter Titan'))), !O.length && !W && h('div', { class: 'voll' }, werteZeile(t.kind, t.stats), !titan && h('p', { class: 'fein' }, TD.TITAN_ORDER.some(id => TD.TITANEN[id].a === t.kind || TD.TITANEN[id].b === t.kind) ? 'Höchststufe. Mit dem passenden Partner auf Stufe 4 wird ein Titan daraus.' : 'Höchststufe erreicht.'))].filter(Boolean);
+        karte.replaceChildren(h('div', { class: 'kopf' }, U.bild('tower', t.kind, t.lvl, t.branch, 48), h('div', null, h('h2', null, name), h('div', { class: 'bund' }, !titan && h('span', { class: 'punkte' }, [1, 2, 3, 4].map(i => h('i', { class: i <= t.lvl ? 'an' : '' }))), chips)),
+          zielt && knopf('kk', () => { const i = TD.TARGETS.findIndex(q => q.id === t.mode); g.setMode(t, TD.TARGETS[(i + 1) % TD.TARGETS.length].id); }, { 'aria-label': 'Ziel wechseln' }, icon('ziel'), h('small', null, Z ? Z.name : 'Ziel')), vk, knopf('kk zu', () => schliessen(), { 'aria-label': 'Schließen' }, icon('zu'))), h('div', { class: 'taten' + (O.length > 1 ? ' zwei' : '') }, taten));
         V().setSelected(t, O.length === 1 && O[0].stats ? O[0].stats.range : 0); V().deckel = innerHeight - karte.getBoundingClientRect().top;
       }
-      put(karteTeile.stand, kurz(t.kills) + ' besiegt, ' + kurz(t.dmgDone) + ' Schaden'); for (const q of karteTeile.hoch) flag(q.b, 'arm', g.energy < q.o.cost);
+      for (const q of karteTeile.hoch) flag(q.b, 'arm', g.energy < q.o.cost);
     }
 
     /* ---------- Funde: 1 aus 3 ---------- */
@@ -200,7 +205,7 @@
       put(ansage.firstChild, 'Letzte Welle 1234567890 Koloss Titan'); put(ansage.lastChild, 'Meteoritenschauer, Sonnensturm'); ansage.className = 'ansage probe'; ui.vorzeichnen(true);
       const g = G(), arten = new Set(); if (!g) return; for (let n = 1; n <= Math.min(g.waveCount, 20); n++) for (const q of g.waveInfo(n)) arten.add(q.type);
       const P = h('div', { class: 'probe probekasten' }, h('button', { class: 'kraft', tabindex: -1 }, icon('ziel')), h('button', { class: 'kraft laedt', tabindex: -1, style: '--v:.4' }, icon('ziel'), h('small', null, '12')), h('button', { class: 'los ruft', tabindex: -1 }, h('b', null, 'Los')), h('div', { class: 'vorschau' }, [...arten].map(a => h('i', null, U.bild('enemy', a, 1, null, 44), h('b', null, '9')))),
-        h('div', { class: 'turmkarte' }, h('div', { class: 'bund' }, h('span', { style: '--z:#7FE9FF' }, 'Kette')), h('div', { class: 'taten zwei' }, h('button', { class: 'knopf haupt hoch', tabindex: -1 }, h('b', null, 'Stufe')), h('button', { class: 'knopf haupt hoch titan', tabindex: -1 }, 'Titan'))), h('button', { class: 'fund', tabindex: -1, style: '--z:#FFC65C' }, icon('geschenk', 'gross'), 'Fund'), h('div', { class: 'zettel da gut' }, 'Funkenmunition'), h('div', { class: 'zettel da nein' }, 'Energie'));
+        h('div', { class: 'turmkarte' }, h('div', { class: 'kopf' }, h('div', { class: 'bund' }, h('span', { style: '--z:#7FE9FF' }, 'Kette')), h('button', { class: 'kk', tabindex: -1 }, icon('ziel'), h('small', null, 'Ziel'))), h('div', { class: 'taten zwei' }, h('button', { class: 'knopf haupt hoch', tabindex: -1 }, h('b', null, 'Stufe')), h('button', { class: 'knopf haupt hoch titan', tabindex: -1 }, 'Titan'))), h('button', { class: 'fund', tabindex: -1, style: '--z:#FFC65C' }, icon('geschenk', 'gross'), 'Fund'), h('div', { class: 'zettel da gut' }, 'Funkenmunition'), h('div', { class: 'zettel da nein' }, 'Energie'));
       el.append(P); setTimeout(() => P.remove(), 1200);
       setTimeout(() => { if (ansage.classList.contains('probe')) ansage.className = 'ansage'; ui.vorzeichnen(false); }, 1200);
     }
@@ -238,9 +243,9 @@
       if ((halb += dt) < 0.08) return; tippUhr += halb; const DT = halb; halb = 0; if (tippUhr > 0.5) { tippUhr = 0; if (!app.paused) hinweise(); }
       const an = g.state === 'welle', dE = g.energy - energieZeigt; energieZeigt = Math.abs(dE) < 1 ? g.energy : energieZeigt + dE * Math.min(1, DT * 9);
       put(energie.children[1], nf[0].format(Math.floor(energieZeigt)));
-      put(huelle.lastChild, String(g.hull)); flag(huelle, 'knapp', g.hull <= g.maxHull * 0.35); put(kills.lastChild, kurz(g.kills));
+      put(huelle.lastChild, String(g.hull)); flag(huelle, 'knapp', g.hull <= g.maxHull * 0.35);
       put(welleN, g.wave ? 'Welle ' + g.wave + (g.endlos ? '' : ' von ' + g.waveCount) : g.endlos ? 'Endlos' : g.waveCount + ' Wellen'); stil(wellenBalken, 'transform', `scaleX(${an ? clamp(welleWeg / Math.max(1, welleSumme), 0, 1).toFixed(3) : g.waveCount ? 1 : 0})`);
-      flag(el, 'planung', !an && g.state === 'bereit'); { const aus = g.state === 'gewonnen' || g.state === 'verloren'; flag(el, 'vorbei', aus); if (aus && wahl) { wahl = null; karte.hidden = true; V().setSelected(null); } } flag(los, 'ruht', !g.canStartWave()); flag(los, 'ruft', g.canStartWave() && g.towers.length > 1); if (!an) vorschauMalen(); else if (!info.hidden) info.hidden = true;
+      flag(el, 'planung', !an && g.state === 'bereit'); { const aus = g.state === 'gewonnen' || g.state === 'verloren'; flag(el, 'vorbei', aus); if (aus && wahl) karteZu(); } flag(los, 'ruht', !g.canStartWave()); flag(los, 'ruft', g.canStartWave() && g.towers.length > 1); if (!an) vorschauMalen(); else if (!info.hidden) info.hidden = true;
       for (const k of karten) { const p = g.price(k.kind, 1, null); put(k.p, String(p)); flag(k.b, 'arm', g.energy < p); stil(k.b, '--v', clamp(g.energy / p, 0, 1).toFixed(2)); }
       for (const k of kraefte) { const a = g.abilities[k.id]; flag(k.b, 'laedt', a.left > 0); flag(k.b, 'ruht', !an); stil(k.b, '--v', (1 - a.left / a.max).toFixed(3)); put(k.s, a.left > 0 ? String(Math.ceil(a.left)) : ''); }
       if (wahl) karteMalen();

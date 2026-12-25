@@ -147,6 +147,7 @@
     const enemies = [], towers = [], shots = [], shotPool = [];
     const runs = [];        // laufende Wellen {n, t, groups, open}
     const trains = [];      // Segmente, die noch kommen {last, left, wave, path}
+    const anmarsch = [];    // noch außerhalb des Felds, siehe spawn()
     const alive = [];       // alive[n] = Gegner der Welle n auf dem Feld
     const strikes = [], holes = [], knalle = [], fluege = [], feuer = []; // Orbitalschläge, Schwarze Löcher, Todesexplosionen, Überflüge, brennender Boden
     const wachen = [], kugeln = [], minen = []; // Wachdrohnen, Kugelblitze, Minen {id, x, y, x0, y0, t: Sekunden bis scharf, von}
@@ -160,7 +161,7 @@
       energy: opts.start || R.start,
       hull: opts.hull || R.hull, maxHull: opts.hull || R.hull, 
       wave: 0, waveCount: anzahl,
-      towers, enemies, shots, events, strikes, holes, fluege, feuer, links, wachen, kugeln, minen, kraefte, bord,
+      towers, enemies, anmarsch, shots, events, strikes, holes, fluege, feuer, links, wachen, kugeln, minen, kraefte, bord,
       funde, form, fundNr: 0, angebot: null, // Funde: genommen, laufende Nummer, Auswahl
       ort, himmel: null, himmelPlan: plan, meteore, not: 0, kuppel: 0,
       abilities: {}, freeze: 0, score: 0, tally: {}, kombis: {}, titanen: [], kills: 0,
@@ -249,8 +250,11 @@
       alive[wave] = (alive[wave] || 0) + 1;
       return e;
     }
+    /* Anmarsch: Neue Gegner starten außerhalb des Bilds und laufen auf der verlängerten Bahn herein (d < 0). Bis zum Feldrand stehen sie in einer eigenen
+       Liste: Kein Turm sieht sie, keine Kraft trifft sie. Bosse treten durch ihr Sprungtor. */
     function spawn(type, path, wave, hpMul, gross) {
       const e = make(type, path, 0, wave, hpMul, gross);
+      if (!e.boss) { enemies.pop(); e.d = -R.anmarsch; place(e); anmarsch.push(e); }
       emit({ t: 'spawn', enemy: e });
       if (e.boss) emit({ t: 'boss', enemy: e });
       if (e.def.wagons) trains.push({ last: e, left: e.def.wagons, wave, path, hp: hpMul });
@@ -1346,13 +1350,18 @@
     }
 
     /* ---------- Ein Schritt ---------- */
+    function anmarschStep() {
+      if (g.freeze > 0) return; let w = 0;
+      for (let i = 0; i < anmarsch.length; i++) { const e = anmarsch[i]; e.d += Math.max(1.5, e.speed * 1.7) * DT; if (e.d >= 0) { e.d = 0; enemies.push(e); } else anmarsch[w++] = e; place(e); }
+      anmarsch.length = w;
+    }
     function spawnStep() {
       for (const r of runs) {
         r.t += DT;
         if (!r.open) continue;
         let open = false;
         for (const w of r.groups) {
-          while (w.left > 0 && r.t >= w.next && enemies.length < VOLL) {
+          while (w.left > 0 && r.t >= w.next && enemies.length + anmarsch.length < VOLL) {
             const path = w.path == null ? w.k % geo.paths.length : w.path;
             spawn(w.e, path, r.n, w.hp, w.gross);
             w.k++; w.left--;
@@ -1378,7 +1387,7 @@
       const busy = g.state === 'welle';
       if (busy) {
         for (const id of bord) { const a = g.abilities[id]; if (a.left > 0) a.left = Math.max(0, a.left - (g.himmel && g.himmel.id === 'sonne' ? DT * TD.HIMMEL.sonne.laden : DT)); }
-        if (g.freeze > 0) g.freeze = Math.max(0, g.freeze - DT); else spawnStep();
+        if (g.freeze > 0) g.freeze = Math.max(0, g.freeze - DT); else { anmarschStep(); spawnStep(); }
         magnetStep();
         if (g.freeze <= 0 && (g.himmel || meteore.length)) himmelStep();
         if (g.freeze <= 0) abstandStep();
@@ -1406,7 +1415,7 @@
         g.score += 50 + 10 * r.n;
         emit({ t: 'waveClear', n: r.n });
       }
-      if (runs.length || enemies.length || trains.length) return;
+      if (runs.length || enemies.length || anmarsch.length || trains.length) return;
       g.freeze = 0; g.kuppel = 0; g.not = 0; feuer.length = wachen.length = kugeln.length = meteore.length = strikes.length = holes.length = knalle.length = 0; for (const q of fluege) q.next = 1e9; if (g.himmel) himmelAus();
       for (const t of towers) t.stun = 0; auras();
       if (g.wave >= anzahl) { g.state = 'gewonnen'; g.score += 100 * g.hull; emit({ t: 'won' }); return; }
@@ -1429,6 +1438,7 @@
         strikes, holes: holes.map(q => Object.assign({}, q, { von: at(towers, q.von) })), minen: minen.map(q => Object.assign({}, q, { von: at(towers, q.von) })), fluege, feuer: feuer.map(q => Object.assign({}, q, { von: at(towers, q.von) })),
         knalle: knalle.map(q => ({ x: q.x, y: q.y, dmg: q.dmg, zeit: q.zeit, eis: q.eis, t: at(towers, q.t) })),
         towers: towers.map(t => Object.assign(pick(t, TOWER_KEYS), { x: t.x, y: t.y, schwarm: t.schwarm.length ? t.schwarm : undefined, target: at(live, t.target), beams: t.beams.map(e => at(live, e)).filter(i => i >= 0), beamHeat: t.beamHeat.filter((q, i) => !t.beams[i].dead), beamAcc: t.beamAcc.filter((q, i) => !t.beams[i].dead) })),
+        anmarsch: anmarsch.map(e => pick(e, ENEMY_KEYS)),
         enemies: live.map(e => Object.assign(pick(e, ENEMY_KEYS), { front: at(live, e.front), burnBy: at(towers, e.burnBy) })),
         shots: shots.map(s => Object.assign(pick(s, SHOT_KEYS), { tower: at(towers, s.tower), target: at(live, s.target) })),
         runs,
@@ -1461,6 +1471,7 @@
         e.rest = e.len - e.d;
         return e;
       });
+      for (const s of q.anmarsch || []) { const e = fill(make(s.type, s.path || 0, 0, s.wave, 1, s.gross), s, ENEMY_KEYS); enemies.pop(); place(e); anmarsch.push(e); }
       list.forEach((s, i) => { E[i].front = E[s.front] || null; E[i].burnBy = T[s.burnBy] || null; });
       (q.towers || []).forEach((s, i) => {
         const t = T[i];

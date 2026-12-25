@@ -183,6 +183,9 @@
       for (const x of [-2.6, 0, 2.6]) { B.add(M.cyl(0.32, 0.5, 0.03, 14, 0.42), DK, T(x, -1.1, DZ - 0.7), M.ME); B.licht(M.cyl(0.2, 0.02, 0, 14), T(x, -1.12, DZ - 0.7), '#6BD4FF'); }
       // Förderbahn vor dem Deck: Gitterträger bis zur Schleuse
       for (const p of L.geo.paths) { const a = p.pts[0], b = p.pts[1], l = hypot(a.x - b.x, a.y - b.y) || 1, dx = (a.x - b.x) / l, dz = (a.y - b.y) / l, X = TD.wx(a.x), Z = TD.wz(a.y); B.push(T(X, 0, Z, 0, -Math.atan2(dz, dx), 0)); for (const s of [-1, 1]) { B.add(M.box(4.4, 0.06, 0.05, 0.01), ST, T(2.1, -0.07, s * 0.44), M.ME); B.add(M.box(4.4, 0.05, 0.05, 0.01), DK, T(2.1, -0.36, s * 0.3), M.ME); for (let i = 0; i < 11; i++) B.add(M.sweep([[0.1 + i * 0.4, -0.08, s * 0.44], [0.3 + i * 0.4, -0.35, s * 0.3], [0.5 + i * 0.4, -0.08, s * 0.44]], M.rund(0.014, 4)), ST, null, M.ME); }
+        // Schleuse am Ende der Förderbahn: Hier heraus kommen die Gegner (Modul mit dunkler Öffnung, Leuchtrahmen und Fenstern)
+        B.push(T(4.1, 0, 0)); for (const s of [-1, 1]) B.add(M.box(1.7, 1.25, 0.3, 0.06), HE, T(0.35, 0.42, s * 0.72), M.LACK); B.add(M.box(1.7, 0.34, 1.74, 0.08), HE, T(0.35, 1.2, 0), M.LACK); B.add(M.box(1.7, 0.2, 1.74, 0.05), DK, T(0.35, -0.24, 0), M.ME); B.add(M.box(0.12, 1.3, 1.3, 0.02), '#070A12', T(0.75, 0.4, 0), M.MATT); B.add(M.box(0.16, 0.12, 1.8, 0.02), OR, T(-0.46, 1.38, 0), M.LACK);
+        for (const s of [-1, 1]) { B.licht(M.box(0.04, 0.95, 0.07, 0.01), T(-0.52, 0.45, s * 0.6), '#FF5A3A'); B.add(M.box(1.1, 0.05, 0.9, 0.01), '#1B3E86', T(0.6, 0.75, s * 1.4), M.ME); for (let i = 0; i < 3; i++) B.licht(M.box(0.18, 0.1, 0.02, 0.005), T(0.05 + i * 0.35, 0.72, s * 0.88), '#FFE2A0', 0.9); } B.licht(M.box(0.04, 0.07, 1.27, 0.01), T(-0.52, 0.96, 0), '#FF5A3A'); B.licht(M.sphere(0.06, 8, 6), T(0.35, 1.44, 0), '#FFB43A'); B.pop();
         // Tor an der Deckkante
         const t = abs(dx) > 0.5 ? DX - abs(X) : DZ - abs(Z); B.push(T(t - 0.12, 0, 0)); for (const s of [-1, 1]) { B.add(M.box(0.24, 0.62, 0.16, 0.03), OR, T(0, 0.31, s * 0.6), M.LACK); B.licht(M.box(0.02, 0.4, 0.04, 0.005), T(0.125, 0.32, s * 0.6), '#FF5A3A'); B.licht(M.box(0.02, 0.4, 0.04, 0.005), T(-0.125, 0.32, s * 0.6), '#FF5A3A'); B.licht(M.sphere(0.04, 8, 6), T(0, 0.66, s * 0.6), '#FFB43A'); } B.pop(); B.pop(); }
       // Gesperrte Felder: Lüfterschacht, Reaktor oder Frachtstapel
@@ -227,7 +230,7 @@
   /* ================= Wrackfeld: Asteroid, Stahlsteg, zerbrochener Kreuzer, Blitze im Nebel ================= */
   const rand = (x, z, l) => l.d + (fbm(x * 0.9 + 14, z * 0.9 + 3, 3) - 0.5) * 0.95;
   O.wrack = {
-    name: 'Wrackfeld', breite: 0.45, linie: '#E4D6FF', rau: 1.35, rund: d => -0.12 * d * d,
+    name: 'Wrackfeld', breite: 0.45, linie: '#E4D6FF', rau: 1.35, rund: d => -0.3 * d * d,
     licht: { richt: [-0.6, 0.58, 0.42], sonne: [1.8, 1.5, 1.3], himmel: [0.4, 0.34, 0.66], boden: [0.24, 0.13, 0.36], stark: 0.84 },
     vorbereiten() {},
     maske(x, z, l) { const s = l.s < 0.75 ? 1 - glatt(0.27, 0.45, l.s + (noise(x * 5, z * 5) - 0.5) * 0.22) : 0; return s; },

@@ -234,6 +234,7 @@
   /* ---------- Allgemeine Werte ---------- */
   TD.RULES = {
     hull: 20, start: 340, sell: 0.75, gut: 0.6, schwach: 0.5, // Bonus gegen die Zielart eines Turms, Abzug gegen seine Schwäche
+    anmarsch: 3.9,                    // so viele Felder vor dem Rand starten Gegner, außerhalb des Bilds
     plaetze: 24,                      // Obergrenze für die Leistung, im Spiel praktisch nie erreicht
     band: 1.5,                        // so weit reicht ein Seil: alle acht Nachbarfelder
     kette: 0.11, kettenMax: 6,        // Zuschlag je weiterem Turm in der Kette, höchstens fünfmal

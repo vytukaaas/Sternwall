@@ -616,26 +616,28 @@
     const zaehE = e => e.boss || e.gross || e.def.w >= 2; // nur Zähe zeigen Balken und Zahlen
     function hordeVon(type) { let h = horden[type]; if (!h) { h = horden[type] = Modelle.horde(type, volk, 220); spiel.add(h.root); } return h; }
     function hordenWeg() { for (const k in horden) { horden[k].dispose(); delete horden[k]; } }
+    // Hinter dem Feldrand fällt das Gelände ab: So tief liegt die Bahn dort
+    const am = (x, z) => ort ? ort.S.rund(Math.hypot(Math.max(0, Math.abs(x) - TD.COLS / 2 - 0.25), Math.max(0, Math.abs(z) - TD.ROWS / 2 - 0.35))) : 0;
     function gegnerSync(dt) {
       if (!game) return; const still = game.freeze > 0; for (const k in horden) horden[k].leeren();
-      for (const e of game.enemies) {
+      for (const L of [game.enemies, game.anmarsch]) for (const e of L) {
         if (e.dead) continue; let q = gegner.get(e.id);
-        if (!q) { q = { e, m: null, hoch: 0, t: frisch ? 1 : 0, dreh: e.a, nach: 1, sum: 0, sumT: 0, u: (e.id * 0.377) % 1, d0: e.d, blitz: 0 }; if (e.boss) { q.m = Modelle.enemy(e.type, volk); spiel.add(q.m.root); q.hoch = q.m.height; } else q.hoch = hordeVon(e.type).height; gegner.set(e.id, q); }
+        if (!q) { q = { e, m: null, hoch: 0, t: frisch || e.d < 0 ? 1 : 0, dreh: e.a, nach: 1, sum: 0, sumT: 0, u: (e.id * 0.377) % 1, d0: e.d, blitz: 0 }; if (e.boss) { q.m = Modelle.enemy(e.type, volk); spiel.add(q.m.root); q.hoch = q.m.height; } else q.hoch = hordeVon(e.type).height; gegner.set(e.id, q); }
         q.nr = bildNr; q.e = e; q.t += dt;
-        const X = wx(e.x), Z = wz(e.y), ein = e.boss ? 0.75 : 0.3, s = (q.t < ein ? 1 - Math.pow(1 - q.t / ein, 3) : 1) * (e.gross ? 1.35 : 1); let d = e.a - q.dreh; d -= Math.round(d / TAU) * TAU; q.dreh += d * Math.min(1, dt * 14);
-        if (q.m) { const R = q.m.root; R.position.set(X, e.h, Z); R.rotation.y = -q.dreh; R.scale.setScalar(Math.max(0.02, s) * GG); q.m.update(e, still ? 0 : dt, zeit); }
+        const X = wx(e.x), Z = wz(e.y), Y = e.h + am(X, Z), ein = e.boss ? 0.75 : 0.3, s = (q.t < ein ? 1 - Math.pow(1 - q.t / ein, 3) : 1) * (e.gross ? 1.35 : 1); let d = e.a - q.dreh; d -= Math.round(d / TAU) * TAU; q.dreh += d * Math.min(1, dt * 14);
+        if (q.m) { const R = q.m.root; R.position.set(X, Y, Z); R.rotation.y = -q.dreh; R.scale.setScalar(Math.max(0.02, s) * GG); q.m.update(e, still ? 0 : dt, zeit); }
         else {
           const h = hordeVon(e.type), steht = still || e.stun > 0; q.u += h.weg ? (e.d - q.d0) / (h.weg * GG) : steht ? 0 : dt / h.zeit; q.d0 = e.d; q.blitz = Math.max(0, q.blitz - dt * 7);
-          h.setz(X, e.h, Z, Math.max(0.02, s) * GG, -q.dreh, q.u, q.blitz, still ? 1 : Math.min(1, e.slow / 0.45), e.burn > 0 ? 1 : 0, e.ghost ? 0.28 : 1, e.gross || e.rage ? 1.7 : 1, e.stun > 0 ? 0.12 * Math.sin(zeit * 40 + e.id) : e.push > 0 ? -0.3 : 0);
+          h.setz(X, Y, Z, Math.max(0.02, s) * GG, -q.dreh, q.u, q.blitz, still ? 1 : Math.min(1, e.slow / 0.45), e.burn > 0 ? 1 : 0, e.ghost ? 0.28 : 1, e.gross || e.rage ? 1.7 : 1, e.stun > 0 ? 0.12 * Math.sin(zeit * 40 + e.id) : e.push > 0 ? -0.3 : 0);
         }
-        gegnerZeichen(q, e, X, e.h, Z, s, still, dt);
+        gegnerZeichen(q, e, X, Y, Z, s, still, dt);
       }
       for (const k in horden) horden[k].fertig();
       for (const [id, q] of gegner) if (q.nr !== bildNr || q.e.dead) { if (q.m) q.m.dispose(); gegner.delete(id); }
       balkenLegen(dt);
     }
     function gegnerZeichen(q, e, X, y, Z, s, still, dt) {
-      const r = e.r * 1.25, H = q.hoch * s * GG; bild.setz('schatten', X, 0.012, Z, r * 2.8, r * 2.6, 0, 0, 0, 0.02, e.ghost ? 0.1 : e.fly ? 0.14 : 0.36, 0, 1);
+      const r = e.r * 1.25, H = q.hoch * s * GG; bild.setz('schatten', X, y - e.h + 0.012, Z, r * 2.8, r * 2.6, 0, 0, 0, 0.02, e.ghost ? 0.1 : e.fly ? 0.14 : 0.36, 0, 1);
       if (e.shield > 0) { const g = r * 2.9 + 0.05 * Math.sin(zeit * 4 + e.id); bild.setz('welle', X, y + H * 0.5, Z, g, g, 0, 0.5, 0.85, 1, 0.5, 1, 0); if (e.boss || e.gross) bild.setz('hex', X, y + H * 0.5, Z, g * 0.9, g * 0.9, zeit * 0.6, 0.5, 0.85, 1, 0.3, 1, 0); }
       if (e.stun > 0 && e.id % 2 === bildNr % 2) { const a = zuf(0, TAU), b = a + zuf(1, 3); strahlen.setz(X + Math.cos(a) * r, y + zuf(0.1, H), Z + Math.sin(a) * r, X + Math.cos(b) * r, y + zuf(0.1, H), Z + Math.sin(b) * r, 0.03, 0.03, 0.7, 0.85, 1, 0.9, 20, 1.4); }
       if (e.burn > 0 && !still) for (let i = 0, n = e.boss || e.gross ? 3 : 1; i < n; i++) { const u = (zeit * 2.3 + i / 3 + e.id * 0.21) % 1, a = i * 2.1 + e.id; bild.setz('flamme', X + Math.cos(a) * r * 0.4, y + H * 0.7 + u * 0.35, Z + Math.sin(a) * r * 0.4, 0.3 * (1 - u * 0.6), 0.42 * (1 - u * 0.5), Math.sin(zeit * 9 + i) * 0.2, 1, 0.65 - 0.35 * u, 0.15, (1 - u) * 0.9, 1, 0); }
@@ -852,7 +854,6 @@
       const q = game.hull / game.maxHull; kern.update(dt, zeit, q); if (finale && finale.t >= finale.b) return anBord(kern, wx(game.map.goal[0]), wz(game.map.goal[1]), game.towers.length, 1.22); const p = kern.root.position, a = q < 0.35 ? 0.35 + 0.2 * Math.sin(uhr * 7) : 0.3;
       bild.setz('schein', p.x, 0.02, p.z, 2.6, 2.6, 0, FA[0], FA[1], FA[2], a * 0.6, 1, 1); bild.setz('schein', p.x, 0.62, p.z, 1.5, 1.5, 0, FA[0], FA[1], FA[2], 0.4, 1, 0);
       const kf = q < 0.35 ? FF : FA, at = 0.8 + 0.2 * Math.sin(uhr * 2.2); strahlen.setz(p.x, 0.6, p.z, p.x, 3.4, p.z, 0.2, 0.3, kf[0], kf[1], kf[2], 0.34 * at, 5, 0.5); bild.setz('feld', p.x, 0.045, p.z, 2.1, 2.1, uhr * 0.35, kf[0], kf[1], kf[2], 0.55, 1, 1); for (let i = 0; i < 2; i++) { const u = (uhr * 0.33 + i / 2) % 1; bild.setz('welle', p.x, 0.05, p.z, 0.9 + u * 1.5, 0.9 + u * 1.5, 0, kf[0], kf[1], kf[2], 0.55 * (1 - u) * Math.min(1, u * 5), 1, 1); }
-      for (const w of geo.paths) { const s = w.pts[0], x = clamp(wx(s.x), -BB / 2 + 0.15, BB / 2 - 0.15), z = clamp(wz(s.y), -BT / 2 + 0.15, BT / 2 - 0.15); bild.setz('wirbel', x, 0.04, z, 1.5, 1.5, uhr * 1.7, FF[0], FF[1], FF[2], 0.9, 1, 1); bild.setz('schein', x, 0.05, z, 2, 2, 0, FF[0], FF[1], FF[2], 0.5, 1, 1); }
     }
 
     /* ---------- Ereignisse ---------- */
@@ -967,7 +968,6 @@
       summon(e) { const x = wx(e.enemy.x), z = wz(e.enemy.y); ringWelle(x, 0.05, z, 0.3, 1.3, 0.5, FF, 0.9, 'welle'); blitzen(x, 0.5, z, 0.3, 1.8, FF, 0.8); },
       rage(e) { const x = wx(e.enemy.x), z = wz(e.enemy.y); explosion(x, 0.4, z, 1.6, '#FF3B2E', 0.8); wackeln(0.7); druck(x, 0.4, z, 0.6, 0.04, 0.7); zeitlupe(0.4); },
       boss(e) { if (e.enemy) auftritt(e.enemy); },
-      wave() { for (const w of geo.paths) { const x = clamp(wx(w.pts[0].x), -4.2, 4.2), z = clamp(wz(w.pts[0].y), -5.7, 5.7); ringWelle(x, 0.06, z, 0.2, 1.7, 0.7, FF, 1); } },
       lochEnde(e) { const x = wx(e.x), z = wz(e.y); if (e.klein) { if (!e.knall) { ringWelle(x, 0.06, z, 0.8, 0.1, 0.25, '#C27BFF', 0.8); blitzen(x, 0.4, z, 0.14, 0.9, '#E6C8FF', 0.9); } return; } neu('platzer', x, 0.45, z, 0.3, 2.6, 0.2, '#E6D4FF', 1, 1); ringWelle(x, 0.06, z, 0.2, 2.6, 0.6, '#B78CFF', 1); druck(x, 0.4, z, 0.5, 0.035, 0.5); funken(x, 0.45, z, 26, 5, '#C9A8FF', 0.13); wackeln(0.3); },
       ability(e) {
         const X = wx(e.x), Z = wz(e.y), teil = TD.ABILITIES[e.id].teil; if (schiff && teil) schiff.lade[teil] = 1;
@@ -988,7 +988,7 @@
     }
     function torSchritt(rdt) {
       for (let i = tore.length - 1; i >= 0; i--) {
-        const q = tore[i]; q.t += rdt; if (q.t > 2.1) { tore.splice(i, 1); continue; } const auf = clamp(q.t / 0.4, 0, 1), a = (1 - Math.pow(1 - auf, 3)) * clamp((2.1 - q.t) / 0.45, 0, 1), g = 2.9 * a, y = 0.85;
+        const q = tore[i]; if (q.t < 1.5 || !game || !game.enemies.some(e => (e.type === 'segment' || e.def.wagons) && e.d < 1)) q.t += rdt; if (q.t > 2.1) { tore.splice(i, 1); continue; } const auf = clamp(q.t / 0.4, 0, 1), a = (1 - Math.pow(1 - auf, 3)) * clamp((2.1 - q.t) / 0.45, 0, 1), g = 2.9 * a, y = 0.85;
         bild.setz('schein', q.x, y, q.z, g * 1.7, g * 1.7, 0, FF[0], FF[1], FF[2], 0.75, 1, 0); bild.setz('schatten', q.x, y, q.z, g * 0.95, g * 0.95, 0, 0.03, 0, 0.05, 0.95, 0, 0); bild.setz('wirbel', q.x, y, q.z, g, g, uhr * 5, FF[0], FF[1], FF[2], 1, 1, 0); bild.setz('wirbel', q.x, y, q.z, g * 0.7, g * 0.7, -uhr * 8, 1, 0.85, 0.7, 0.8, 1, 0); bild.setz('stoss', q.x, y, q.z, g * 1.12, g * 1.12, 0, 1, 0.8, 0.7, 0.9, 1, 0); bild.setz('schein', q.x, 0.04, q.z, g * 1.9, g * 1.9, 0, FF[0], FF[1], FF[2], 0.8, 1, 1);
         for (let k = 0; k < 4; k++) { const w = Math.random() * TAU, r = g * 0.5, l = r * zuf(1.3, 1.9); strahlen.setz(q.x + Math.cos(w) * r, y + Math.sin(w) * r, q.z, q.x + Math.cos(w + zuf(-0.4, 0.4)) * l, Math.max(0.05, y + Math.sin(w) * l), q.z + zuf(-0.4, 0.4), 0.05, 0.02, 1, 0.75, 0.55, 1.2, 18, 1.8); }
       }
